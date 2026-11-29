@@ -33,8 +33,6 @@ export async function loginAction(_: ActionState, fd: FormData): Promise<ActionS
   const user = await first<{ id: string; passwordHash: string }>(`SELECT id, passwordHash FROM "User" WHERE email = ?`, email);
   if (!user || !(await verifyPassword(password, user.passwordHash))) return fail("Wrong email or password.");
   await createSession(user.id);
-  // Opportunistic cleanup of expired sessions.
-  await run(`DELETE FROM "Session" WHERE expiresAt < ?`, nowTs());
   redirect("/dashboard");
 }
 
