@@ -5,7 +5,7 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
 
 const root = ".open-next/assets";
-const types = { js: "application/javascript", css: "text/css", json: "application/json", ico: "image/x-icon", png: "image/png", svg: "image/svg+xml", woff2: "font/woff2", txt: "text/plain", html: "text/html" };
+const types = { js: "application/javascript", css: "text/css", json: "application/json", ico: "image/x-icon", png: "image/png", svg: "image/svg+xml", woff2: "font/woff2", txt: "text/plain", html: "text/html", webmanifest: "application/manifest+json" };
 const files = {};
 (function walk(dir) {
   for (const f of readdirSync(dir)) {
