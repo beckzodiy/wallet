@@ -14,7 +14,7 @@ npm run dev             # http://localhost:3000
 
 ```bash
 npx wrangler login      # or set CLOUDFLARE_API_TOKEN
-npm run deploy          # builds and deploys Worker "wallet" → wallet.beckzodiy.com
+npm run deploy          # builds and deploys Worker "wallet-v2" (separate from the old "wallet" Worker)
 ```
 
 The database (`wallet-db`, binding `DB`) already exists. `schema.sql` mirrors its schema; never run it against production.
