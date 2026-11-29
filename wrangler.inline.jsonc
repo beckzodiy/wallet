@@ -1,0 +1,15 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wallet-v2",
+  "main": "worker-inline.js",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "wallet-db-test",
+      "database_id": "d13d430d-55e0-42ba-8abb-e916ed070b4e"
+    }
+  ],
+  "observability": { "enabled": true }
+}

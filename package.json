@@ -11,7 +11,8 @@
     "preview": "opennextjs-cloudflare build && opennextjs-cloudflare preview",
     "deploy": "opennextjs-cloudflare build && opennextjs-cloudflare deploy",
     "cf-typegen": "wrangler types --env-interface CloudflareEnv cloudflare-env.d.ts",
-    "db:local": "wrangler d1 execute wallet-db-test --local --file=schema.sql"
+    "db:local": "wrangler d1 execute wallet-db-test --local --file=schema.sql",
+    "deploy:inline": "opennextjs-cloudflare build && node scripts/inline-assets.mjs && wrangler deploy -c wrangler.inline.jsonc"
   },
   "devDependencies": {
     "@cloudflare/workers-types": "^5.20261127.1",
