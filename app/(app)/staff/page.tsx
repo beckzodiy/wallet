@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { getWorkspace } from "@/lib/workspace";
 import { getStaffSummary } from "@/lib/finance";
+import { all } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
 import { dayLabel } from "@/lib/dates";
 import { PageHeader, Empty } from "@/components/page-header";
@@ -10,11 +11,19 @@ export const metadata = { title: "Staff" };
 
 export default async function StaffPage() {
   const ws = await getWorkspace();
-  const rows = await getStaffSummary(ws.company.id);
+  const [rows, logins] = await Promise.all([
+    getStaffSummary(ws.company.id),
+    all<{ staffId: string }>(`SELECT l.staffId FROM "StaffLogin" l JOIN "Staff" s ON s.id = l.staffId WHERE s.companyId = ?`, ws.company.id),
+  ]);
+  const hasLogin = new Set(logins.map((l) => l.staffId));
 
   // Collapse per-currency rows into one entry per person.
   const people = new Map<string, { id: string; name: string; role: string; phone: string; lastDate: string | null; entries: number; balances: { currency: string; bal: number }[] }>();
   const owed = new Map<string, number>();
+  const weOwe = new Map<string, number>();
+  const given = new Map<string, number>();
+  const returned = new Map<string, number>();
+  const add = (m: Map<string, number>, c: string, v: number) => m.set(c, (m.get(c) ?? 0) + v);
   for (const r of rows) {
     const p = people.get(r.id) ?? { id: r.id, name: r.name, role: r.role, phone: r.phone, lastDate: null, entries: 0, balances: [] };
     p.entries += r.entries;
@@ -22,7 +31,10 @@ export default async function StaffPage() {
     if (r.currency) {
       const bal = r.given - r.returned;
       p.balances.push({ currency: r.currency, bal });
-      if (bal > 0) owed.set(r.currency, (owed.get(r.currency) ?? 0) + bal);
+      if (bal > 0) add(owed, r.currency, bal);
+      if (bal < 0) add(weOwe, r.currency, -bal);
+      add(given, r.currency, r.given);
+      add(returned, r.currency, r.returned);
     }
     people.set(r.id, p);
   }
@@ -31,19 +43,15 @@ export default async function StaffPage() {
 
   return (
     <>
-      <PageHeader title="Staff ledger" subtitle="Advances, salaries and money given for purchases">
+      <PageHeader title="Staff Ledger & Advances" subtitle="Track money given to staff and repayments, without complex payroll">
         <StaffDialog />
       </PageHeader>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-        <div className="card p-4">
-          <p className="text-xs font-medium text-muted">Staff owe you</p>
-          <p className="num mt-1 text-xl font-bold text-warn">{[...owed].map(([c, v]) => formatMoney(v, c)).join(" · ") || "—"}</p>
-        </div>
-        <div className="card p-4">
-          <p className="text-xs font-medium text-muted">People</p>
-          <p className="num mt-1 text-xl font-bold">{people.size}</p>
-        </div>
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+        <Stat label="Total owed by staff" tone="text-warn" values={owed} hint="Money staff must return" />
+        <Stat label="Company owes staff" tone="text-pos" values={weOwe} hint="Staff paid from own pocket" />
+        <Stat label="Total money given" tone="text-neg" values={given} hint="Advances, salary, cash" />
+        <Stat label="Total returned" tone="text-pos" values={returned} hint="Repaid or receipts" />
       </div>
 
       {list.length === 0 ? <Empty title="No staff yet" text="Add people you give advances or salaries to." /> : (
@@ -54,7 +62,7 @@ export default async function StaffPage() {
                 <Link href={`/staff/${p.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2/60">
                   <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 font-semibold">{p.name.charAt(0).toUpperCase()}</div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{p.name} <span className="chip ml-1 bg-surface-2 text-muted">{p.role}</span></p>
+                    <p className="truncate font-medium">{p.name} <span className="chip ml-1 bg-surface-2 text-muted">{p.role}</span>{hasLogin.has(p.id) && <span className="chip ml-1 bg-brand/15 text-brand">portal</span>}</p>
                     <p className="truncate text-xs text-muted">{p.entries} entries{p.lastDate ? ` · last ${dayLabel(p.lastDate, true)}` : ""}</p>
                   </div>
                   <div className="text-right">
@@ -71,5 +79,18 @@ export default async function StaffPage() {
         </div>
       )}
     </>
+  );
+}
+
+function Stat({ label, values, tone, hint }: { label: string; values: Map<string, number>; tone: string; hint: string }) {
+  const entries = [...values].filter(([, v]) => v !== 0);
+  return (
+    <div className="card p-4 sm:p-5">
+      <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</p>
+      <div className={`num mt-2 text-xl font-bold tracking-tight sm:text-2xl ${tone}`}>
+        {entries.length ? entries.map(([c, v]) => <p key={c}>{formatMoney(v, c)}</p>) : <p className="text-faint">—</p>}
+      </div>
+      <p className="mt-1 text-xs text-faint">{hint}</p>
+    </div>
   );
 }

@@ -4,6 +4,8 @@ import "./globals.css";
 export const metadata: Metadata = {
   title: { default: "Wallet", template: "%s · Wallet" },
   description: "Cash book, accounts and staff ledger for your business.",
+  icons: { icon: "/icon-192.png", apple: "/apple-touch-icon.png" },
+  appleWebApp: { capable: true, title: "Wallet", statusBarStyle: "black-translucent" },
 };
 
 export const viewport: Viewport = {

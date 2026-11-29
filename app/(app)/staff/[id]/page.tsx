@@ -6,6 +6,7 @@ import { getAccounts } from "@/lib/finance";
 import { formatMoney } from "@/lib/money";
 import { dayLabel } from "@/lib/dates";
 import { DeleteStaffEntry, StaffDialog, StaffEntryDialog } from "@/components/forms";
+import { PortalAccess } from "@/components/portal-access";
 
 type Entry = { id: string; type: "give" | "return"; amountMinor: number; currency: string; date: string; note: string; accountName: string | null };
 
@@ -15,12 +16,13 @@ export default async function StaffDetail({ params }: { params: Promise<{ id: st
   const staff = await first<{ id: string; name: string; role: string; phone: string; note: string }>(
     `SELECT id, name, role, phone, note FROM "Staff" WHERE id = ? AND companyId = ?`, id, ws.company.id);
   if (!staff) notFound();
-  const [entries, accounts] = await Promise.all([
+  const [entries, accounts, login] = await Promise.all([
     all<Entry>(
       `SELECT x.id, x.type, x.amountMinor, x.currency, x.date, x.note, a.name AS accountName
        FROM "StaffTransaction" x LEFT JOIN "Account" a ON a.id = x.accountId
        WHERE x.staffId = ? AND x.companyId = ? ORDER BY x.date DESC, x.createdAt DESC`, id, ws.company.id),
     getAccounts(ws.company.id, false),
+    first<{ username: string }>(`SELECT username FROM "StaffLogin" WHERE staffId = ?`, id),
   ]);
 
   const byCur = new Map<string, { given: number; returned: number }>();
@@ -81,6 +83,8 @@ export default async function StaffDetail({ params }: { params: Promise<{ id: st
           ];
         })}
       </div>
+
+      <PortalAccess staffId={staff.id} staffName={staff.name} username={login?.username ?? null} />
 
       <div className="card overflow-hidden">
         <h2 className="border-b border-line px-5 py-3.5 text-sm font-semibold">History <span className="text-faint">({entries.length})</span></h2>

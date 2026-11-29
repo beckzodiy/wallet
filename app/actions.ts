@@ -7,7 +7,9 @@ import { all, batch, dayTs, first, newId, nowTs, run } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/crypto";
 import { COMPANY_COOKIE, createSession, destroySession, requireUser } from "@/lib/auth";
 import { createCompanyForUser, getWorkspace } from "@/lib/workspace";
-import { parseAmount, toMinor } from "@/lib/money";
+import { formatMoney, parseAmount, toMinor } from "@/lib/money";
+import { balanceSentence, notifyStaff, staffBalances } from "@/lib/notify";
+import { dayLabel } from "@/lib/dates";
 import { STAFF_PAYEE_PREFIX } from "@/lib/finance";
 
 export type ActionState = { error?: string; ok?: boolean; at?: number } | undefined;
@@ -321,14 +323,16 @@ export async function recordStaffEntryAction(_: ActionState, fd: FormData): Prom
     ]);
   }
   await batch(stmts);
+  await notifyStaff(staffId, type === "give" ? `You received ${formatMoney(minor, currency)}` : `Return recorded: ${formatMoney(minor, currency)}`,
+    `${dayLabel(ts)}${note ? ` · ${note}` : ""}. ${balanceSentence(await staffBalances(staffId))}`);
   return ok();
 }
 
 export async function deleteStaffEntryAction(_: ActionState, fd: FormData): Promise<ActionState> {
   const ws = await getWorkspace();
   const id = str(fd, "id");
-  const e = await first<{ staffId: string; accountId: string | null; type: string; amountMinor: number; date: string; note: string; name: string }>(
-    `SELECT x.staffId, x.accountId, x.type, x.amountMinor, x.date, x.note, s.name FROM "StaffTransaction" x
+  const e = await first<{ staffId: string; accountId: string | null; type: string; amountMinor: number; currency: string; date: string; note: string; name: string }>(
+    `SELECT x.staffId, x.accountId, x.type, x.amountMinor, x.currency, x.date, x.note, s.name FROM "StaffTransaction" x
      JOIN "Staff" s ON s.id = x.staffId WHERE x.id = ? AND x.companyId = ?`,
     id, ws.company.id,
   );
@@ -346,5 +350,7 @@ export async function deleteStaffEntryAction(_: ActionState, fd: FormData): Prom
     ]);
   }
   await batch(stmts);
+  await notifyStaff(e.staffId, "Entry removed",
+    `${e.type === "give" ? "Payment" : "Return"} of ${formatMoney(e.amountMinor, e.currency)} on ${dayLabel(e.date)} was removed. ${balanceSentence(await staffBalances(e.staffId))}`);
   return ok();
 }
