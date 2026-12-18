@@ -12,6 +12,7 @@ import { formatMoney, parseAmount, toMinor } from "@/lib/money";
 import { balanceSentence, notifyStaff, staffBalances } from "@/lib/notify";
 import { dayLabel } from "@/lib/dates";
 import { STAFF_PAYEE_PREFIX } from "@/lib/finance";
+import { parseRate } from "@/lib/rates";
 
 export type ActionState = { error?: string; ok?: boolean; at?: number } | undefined;
 
@@ -191,9 +192,19 @@ export async function saveAccountAction(_: ActionState, fd: FormData): Promise<A
   if (id) {
     const acc = await first<{ currency: string }>(`SELECT currency FROM "Account" WHERE id = ? AND companyId = ?`, id, ws.company.id);
     if (!acc) return fail("Account not found.");
+    // The currency can change only while nothing has been recorded in the account.
+    let currency = acc.currency;
+    const wanted = str(fd, "currency");
+    if (wanted && wanted !== acc.currency) {
+      if (!validCurrency(wanted)) return fail("Pick a currency.");
+      const used = await first<{ n: number }>(
+        `SELECT (SELECT COUNT(*) FROM "Transaction" WHERE accountId = ?) + (SELECT COUNT(*) FROM "StaffTransaction" WHERE accountId = ?) AS n`, id, id);
+      if (used && used.n > 0) return fail("This account already has transactions, so its currency can't change. Create a new account for the other currency.");
+      currency = wanted;
+    }
     await run(
-      `UPDATE "Account" SET name=?, type=?, color=?, openingBalance=?, updatedAt=? WHERE id=? AND companyId=?`,
-      name, type, color, toMinor(negative ? -opening : opening, acc.currency), now, id, ws.company.id,
+      `UPDATE "Account" SET name=?, type=?, currency=?, color=?, openingBalance=?, updatedAt=? WHERE id=? AND companyId=?`,
+      name, type, currency, color, toMinor(negative ? -opening : opening, currency), now, id, ws.company.id,
     );
   } else {
     const currency = str(fd, "currency") || ws.company.defaultCurrency;
@@ -203,6 +214,32 @@ export async function saveAccountAction(_: ActionState, fd: FormData): Promise<A
        VALUES (?, ?, ?, ?, ?, ?, ?, 0, ?, ?)`,
       newId(), ws.company.id, name, type, currency, color, toMinor(negative ? -opening : opening, currency), now, now,
     );
+  }
+  return ok();
+}
+
+export async function saveRatesAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const ws = await getWorkspace();
+  const base = ws.company.defaultCurrency;
+  const rows: [string, number][] = [];
+  for (const [k, v] of fd.entries()) {
+    if (!k.startsWith("rate_")) continue;
+    const cur = k.slice(5);
+    if (!validCurrency(cur) || cur === base) continue;
+    if (typeof v === "string" && v.trim() === "") continue;
+    const rate = parseRate(v);
+    if (!(rate > 0) || rate > 1e9) return fail(`Enter how many ${base} one ${cur} is worth.`);
+    rows.push([cur, rate]);
+  }
+  const now = nowTs();
+  try {
+    await batch(rows.map(([cur, rate]) => [
+      `INSERT INTO "CurrencyRate" (companyId, currency, rate, updatedAt) VALUES (?, ?, ?, ?)
+       ON CONFLICT(companyId, currency) DO UPDATE SET rate = excluded.rate, updatedAt = excluded.updatedAt`,
+      ws.company.id, cur, rate, now,
+    ]));
+  } catch {
+    return fail("Rates can't be saved yet: the database needs its one-time update for currency rates.");
   }
   return ok();
 }

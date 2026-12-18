@@ -8,6 +8,7 @@ import { addMonths, dayLabel, monthLabel } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
 import { AddTransactionButton } from "@/components/tx-form";
 import { Odometer } from "@/components/odometer";
+import { convert, getRates } from "@/lib/rates";
 
 export const metadata = { title: "Dashboard" };
 
@@ -26,6 +27,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     getStaffSummary(cid),
     getCategories(cid),
   ]);
+  const { rates } = await getRates(cid, ws.company.defaultCurrency);
 
   // Currencies in use. Amounts in different currencies are never added together.
   const currencies = [...new Set([...accounts.map((a) => a.currency), ...monthly.map((m) => m.currency)])];
@@ -40,7 +42,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   });
   const now = series[5];
   const prev = series[4];
-  const totalBalance = accounts.filter((a) => a.currency === cur).reduce((s, a) => s + a.balance, 0);
+  // All accounts in the shown currency, converted with the workspace's rates; accounts with no rate are left out.
+  let totalBalance = 0, converted = 0;
+  for (const a of accounts) {
+    const v = convert(a.balance, a.currency, cur, ws.company.defaultCurrency, rates);
+    if (v === null) continue;
+    totalBalance += v;
+    if (a.currency !== cur) converted++;
+  }
   const spend = breakdown.filter((b) => b.currency === cur);
   const spendTotal = spend.reduce((s, b) => s + b.total, 0);
 
@@ -70,7 +79,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       {/* KPIs */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
         <Kpi i={0} label="Total balance" value={formatMoney(totalBalance - staffOwed, cur)}
-          hint={staffOwed > 0 ? `${formatMoney(totalBalance, cur)} in accounts − ${formatMoney(staffOwed, cur)} staff owe` : `${accounts.filter((a) => a.currency === cur).length} accounts`} strong />
+          hint={staffOwed > 0 ? `${formatMoney(totalBalance, cur)} in accounts − ${formatMoney(staffOwed, cur)} staff owe` : `${accounts.length} accounts${converted ? ` · ${converted} converted to ${cur}` : ""}`} strong />
         <Kpi i={1} label="Income this month" value={formatMoney(now.income, cur)} tone="pos" delta={delta(now.income, prev.income)} />
         <Kpi i={2} label="Expenses this month" value={formatMoney(now.expense, cur)} tone="neg" delta={delta(now.expense, prev.expense)} invert />
         <Kpi i={3} label="Net this month" value={formatMoney(now.income - now.expense, cur, { sign: true })}
