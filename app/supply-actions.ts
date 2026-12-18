@@ -152,7 +152,7 @@ export async function giveFromStorageAction(_: ActionState, fd: FormData): Promi
   const moves = await all<Move>(`SELECT id, itemId, kind, qty, costMinor, currency, date, reason, note, createdAt, transactionId, NULL AS staffName
     FROM "SupplyMove" WHERE itemId = ? AND companyId = ? ORDER BY date ASC, createdAt ASC`, item.id, ws.company.id);
   const s = computeItem(item, moves, ws.today, ws.company.defaultCurrency);
-  if (qty > s.stock + 1e-9) return fail(`Storage has only ${s.stock} ${item.unit}.`);
+  if (qty > s.stock + 1e-9) return fail(s.stock > 0 ? `Storage has only ${s.stock} ${item.unit} of ${item.name}. Nothing was given.` : `Storage has no ${item.name} yet. Record it with + Buy first. Nothing was given.`);
 
   const now = nowTs();
   const stmts: [string, ...unknown[]][] = [];

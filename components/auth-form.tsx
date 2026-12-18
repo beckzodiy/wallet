@@ -40,7 +40,7 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
 
 export function Logo({ size = 44 }: { size?: number }) {
   return (
-    <div className="grid place-items-center rounded-2xl bg-brand text-brand-ink shadow-lg shadow-brand/20" style={{ width: size, height: size }}>
+    <div className="grid place-items-center rounded-[22%] bg-gradient-to-b from-[#2997ff] to-[#0062cc] text-white shadow-md shadow-brand/25" style={{ width: size, height: size }}>
       <svg width={size * 0.5} height={size * 0.5} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round">
         <path d="M19 7V5a2 2 0 0 0-2-2H5a2 2 0 0 0 0 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5" /><path d="M16 14h.01" />
       </svg>

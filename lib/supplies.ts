@@ -173,7 +173,7 @@ export function computeItem(item: Item, moves: Move[], today: string, defaultCur
   if (storage) {
     weeklyUse = cons28 / 4;
     daysLeft = weeklyUse > 0 ? Math.max(0, Math.floor(stock / (weeklyUse / 7))) : null;
-    if (stock <= 0 && moves.length) flags.push({ kind: "out", text: "Out of stock in storage" });
+    if (stock <= 0) flags.push({ kind: "out", text: moves.length ? "Out of stock in storage" : "Not in storage yet: tap + Buy to add it" });
     else if (item.minStock > 0 && stock <= item.minStock) flags.push({ kind: "low", text: `Low stock: ${qtyUnit(stock, item.unit)} left (reorder below ${fmtQty(item.minStock)})` });
     else if (daysLeft != null && daysLeft <= 7) flags.push({ kind: "low", text: `Runs out in ~${daysLeft} ${daysLeft === 1 ? "day" : "days"} at the current pace` });
     if (priceChangePct != null && priceChangePct >= 10) flags.push({ kind: "price", text: `Last price ${priceChangePct}% above average` });
