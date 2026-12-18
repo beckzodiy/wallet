@@ -2,16 +2,18 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getWorkspace } from "@/lib/workspace";
 import { getAccounts } from "@/lib/finance";
-import { computeItem, fmtQty, loadSupplies, supplyCategories, qtyUnit, weeklySeries } from "@/lib/supplies";
+import { computeItem, fmtQty, isStorage, loadSupplies, supplyCategories, qtyUnit, weeklySeries } from "@/lib/supplies";
 import { formatMoney } from "@/lib/money";
 import { dayLabel } from "@/lib/dates";
-import { DeleteSupplyMove, SupplyItemDialog, SupplyMoveDialog } from "@/components/supply-forms";
+import { DeleteSupplyMove, GiveDialog, SupplyItemDialog, SupplyMoveDialog } from "@/components/supply-forms";
 
 const KIND = {
   purchase: { label: "Bought", cls: "bg-pos/15 text-pos", sign: "+" },
   use: { label: "Used", cls: "bg-surface-2 text-muted", sign: "−" },
   waste: { label: "Wasted", cls: "bg-neg/12 text-neg", sign: "−" },
   count: { label: "Counted", cls: "bg-brand/15 text-brand", sign: "=" },
+  in: { label: "Received", cls: "bg-pos/15 text-pos", sign: "+" },
+  out: { label: "Given out", cls: "bg-brand/15 text-brand", sign: "−" },
 };
 
 export default async function SupplyItemPage({ params }: { params: Promise<{ id: string }> }) {
@@ -36,7 +38,9 @@ export default async function SupplyItemPage({ params }: { params: Promise<{ id:
           <p className="text-sm text-muted">{item.kitchenName} · {item.category} · counted in {item.unit}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          <SupplyMoveDialog kind="use" item={s} accounts={accOpts} today={ws.today} />
+          {isStorage(item.kitchenName)
+            ? <GiveDialog item={s} kitchens={kitchens.filter((k) => !isStorage(k.name))} today={ws.today} />
+            : <SupplyMoveDialog kind="use" item={s} accounts={accOpts} today={ws.today} />}
           <SupplyMoveDialog kind="waste" item={s} accounts={accOpts} today={ws.today} />
           <SupplyMoveDialog kind="purchase" item={s} accounts={accOpts} today={ws.today} />
           <SupplyMoveDialog kind="count" item={s} accounts={accOpts} today={ws.today} />
@@ -117,7 +121,7 @@ export default async function SupplyItemPage({ params }: { params: Promise<{ id:
                     <p className="truncate text-xs text-muted">{dayLabel(m.date, true)}{m.staffName ? <> · by <b className="text-ink">{m.staffName}</b></> : ""}{m.note ? ` · ${m.note}` : ""}{m.transactionId ? " · in cash book" : ""}</p>
                   </div>
                   <p className="num text-xs text-faint">stock {fmtQty(s.runStock.get(m.id) ?? 0)}</p>
-                  <DeleteSupplyMove id={m.id} linked={!!m.transactionId} />
+                  <DeleteSupplyMove id={m.id} linked={!!m.transactionId} transfer={m.kind === "in" || m.kind === "out"} />
                 </li>
               );
             })}

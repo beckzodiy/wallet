@@ -1,11 +1,11 @@
 import Link from "next/link";
 import { getWorkspace } from "@/lib/workspace";
 import { getAccounts } from "@/lib/finance";
-import { computeItem, fmtQty, loadSupplies, supplyCategories, type Flag, type ItemStats } from "@/lib/supplies";
+import { computeItem, fmtQty, isStorage, loadSupplies, supplyCategories, type Flag, type ItemStats } from "@/lib/supplies";
 import { formatMoney } from "@/lib/money";
 import { monthLabel } from "@/lib/dates";
 import { PageHeader, Empty } from "@/components/page-header";
-import { KitchenDialog, SupplyItemDialog, SupplyMoveDialog } from "@/components/supply-forms";
+import { GiveDialog, KitchenDialog, SupplyItemDialog, SupplyMoveDialog } from "@/components/supply-forms";
 
 export const metadata = { title: "Supplies" };
 
@@ -40,6 +40,8 @@ export default async function SuppliesPage({ searchParams }: { searchParams: Pro
   const cats = [...byCat].sort((a, b) => b[1] - a[1]);
   const accOpts = accounts.map((a) => ({ id: a.id, name: a.name, currency: a.currency }));
   const qs = (k?: string) => (k ? `?k=${k}` : "");
+  const storageIds = new Set(kitchens.filter((k) => isStorage(k.name)).map((k) => k.id));
+  const kitchenOpts = kitchens.filter((k) => !storageIds.has(k.id));
   const usageAlerts = stats.filter((s) => s.flags.some((f) => f.kind === "spike")).length;
 
   return (
@@ -112,7 +114,9 @@ export default async function SuppliesPage({ searchParams }: { searchParams: Pro
                       <p className="num hidden text-right text-sm text-muted md:block">{s.daysLeft == null ? "—" : `${s.daysLeft} days`}</p>
                       <p className="num hidden text-right text-sm md:block">{s.spendMonth ? formatMoney(s.spendMonth, s.currency) : "—"}</p>
                       <div className="col-span-2 flex flex-wrap gap-1.5 md:col-span-1 md:justify-end">
-                        <SupplyMoveDialog compact kind="use" item={s} accounts={accOpts} today={ws.today} />
+                        {storageIds.has(s.kitchenId)
+                          ? <GiveDialog compact item={s} kitchens={kitchenOpts} today={ws.today} />
+                          : <SupplyMoveDialog compact kind="use" item={s} accounts={accOpts} today={ws.today} />}
                         <SupplyMoveDialog compact kind="waste" item={s} accounts={accOpts} today={ws.today} />
                         <SupplyMoveDialog compact kind="purchase" item={s} accounts={accOpts} today={ws.today} />
                         <SupplyMoveDialog compact kind="count" item={s} accounts={accOpts} today={ws.today} />
