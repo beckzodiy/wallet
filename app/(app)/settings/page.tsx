@@ -27,6 +27,7 @@ export default async function SettingsPage() {
         <section className="card p-5 sm:p-6">
           <h2 className="mb-4 font-semibold">More</h2>
           <div className="flex flex-col gap-2">
+            <Link href="/accounts" className="btn-ghost justify-start">Accounts</Link>
             <Link href="/categories" className="btn-ghost justify-start">Categories</Link>
             <Link href="/onboarding" className="btn-ghost justify-start">+ New workspace</Link>
             {ws.companies.length > 1 && <p className="text-xs text-muted">Switch workspace from the sidebar on desktop, or below.</p>}

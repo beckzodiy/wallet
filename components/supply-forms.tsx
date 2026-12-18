@@ -1,0 +1,122 @@
+"use client";
+
+import { useState } from "react";
+import {
+  archiveSupplyItemAction, deleteSupplyMoveAction, recordSupplyMoveAction, saveKitchenAction, saveSupplyItemAction,
+} from "@/app/supply-actions";
+import { ConfirmAction, Field, FormDialog } from "./ui";
+
+// Kept in sync with lib/supplies.ts (that file is server-only).
+const CATEGORIES = ["Cleaning", "Disposables", "Paper & tissue", "Dishwashing", "Kitchen tools", "Gas & fuel", "Packaging", "Other"];
+const UNITS = ["pcs", "pack", "box", "roll", "bottle", "kg", "g", "L", "ml", "bag", "can"];
+const REASONS = ["Expired", "Spoiled", "Damaged / broken", "Spilled", "Over-used", "Wrong order", "Other"];
+
+const Plus = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>;
+
+export function KitchenDialog({ init }: { init?: { id: string; name: string } }) {
+  return (
+    <FormDialog title={init ? "Rename kitchen" : "New kitchen"} action={saveKitchenAction} submitLabel={init ? "Save" : "Add"}
+      trigger={init ? "Rename" : <><Plus />Kitchen</>} triggerClassName={init ? "text-xs font-medium text-muted hover:text-ink" : "btn-ghost"}>
+      {init && <input type="hidden" name="id" value={init.id} />}
+      <Field label="Name"><input name="name" className="input" defaultValue={init?.name} placeholder="e.g. Main kitchen, Bar, Bakery" required /></Field>
+    </FormDialog>
+  );
+}
+
+export type ItemInit = { id: string; name: string; kitchenId: string; category: string; unit: string; minStock: number; archived: boolean };
+
+export function SupplyItemDialog({ kitchens, init, defaultKitchen }: { kitchens: { id: string; name: string }[]; init?: ItemInit; defaultKitchen?: string }) {
+  if (!init && kitchens.length === 0) return null;
+  return (
+    <FormDialog title={init ? "Edit item" : "New supply item"} action={saveSupplyItemAction} submitLabel={init ? "Save" : "Add item"}
+      trigger={init ? "Edit" : <><Plus />Add item</>} triggerClassName={init ? "btn-ghost" : "btn-primary"}
+      footer={init && (
+        <ConfirmAction action={archiveSupplyItemAction} fields={{ id: init.id }} className="btn-ghost px-3"
+          confirmText={init.archived ? "Restore this item?" : "Archive this item? Its history is kept."}>{init.archived ? "Restore" : "Archive"}</ConfirmAction>
+      )}>
+      {init && <input type="hidden" name="id" value={init.id} />}
+      <Field label="Item"><input name="name" className="input" defaultValue={init?.name} placeholder="e.g. Dish soap 5L, Gloves, Foil roll" required /></Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label="Kitchen">
+          <select name="kitchenId" className="input" defaultValue={init?.kitchenId ?? defaultKitchen ?? kitchens[0]?.id}>
+            {kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+          </select>
+        </Field>
+        <Field label="Category">
+          <select name="category" className="input" defaultValue={init?.category ?? "Cleaning"}>
+            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
+          </select>
+        </Field>
+        <Field label="Unit">
+          <select name="unit" className="input" defaultValue={init?.unit ?? "pcs"}>
+            {UNITS.map((u) => <option key={u}>{u}</option>)}
+          </select>
+        </Field>
+        <Field label="Reorder when below" hint="Shows a low-stock alert.">
+          <input name="minStock" className="input num" inputMode="decimal" defaultValue={init?.minStock ?? ""} placeholder="0" />
+        </Field>
+      </div>
+    </FormDialog>
+  );
+}
+
+const META = {
+  purchase: { title: "Bought", btn: "+ Buy", cls: "btn-ghost", submit: "Save purchase", qty: "Quantity bought" },
+  use: { title: "Used", btn: "Use", cls: "btn-ghost", submit: "Save usage", qty: "Quantity used" },
+  waste: { title: "Wasted", btn: "Waste", cls: "btn-ghost", submit: "Save waste", qty: "Quantity wasted" },
+  count: { title: "Stock count", btn: "Count", cls: "btn-ghost", submit: "Save count", qty: "Counted on the shelf" },
+} as const;
+
+export function SupplyMoveDialog({ kind, item, accounts, today, compact }: {
+  kind: keyof typeof META; item: { id: string; name: string; unit: string; stock: number }; accounts: { id: string; name: string; currency: string }[]; today: string; compact?: boolean;
+}) {
+  const m = META[kind];
+  const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
+  const cur = accounts.find((a) => a.id === accountId)?.currency;
+  return (
+    <FormDialog title={`${m.title}: ${item.name}`} action={recordSupplyMoveAction} submitLabel={m.submit}
+      trigger={m.btn} triggerClassName={compact ? "rounded-lg border border-line px-2.5 py-1 text-xs font-medium hover:bg-surface-2" : m.cls}>
+      <input type="hidden" name="itemId" value={item.id} />
+      <input type="hidden" name="kind" value={kind} />
+      {kind === "count" && <p className="-mt-2 text-sm text-muted">The app expects <b className="text-ink">{item.stock} {item.unit}</b>. If the shelf has less, the difference is shown as <b>missing</b>, the waste nobody recorded.</p>}
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={`${m.qty} (${item.unit})`}>
+          <input name="qty" inputMode="decimal" className="input num text-lg font-semibold" required autoFocus placeholder="0" />
+        </Field>
+        <Field label="Date"><input type="date" name="date" className="input" defaultValue={today} required /></Field>
+      </div>
+      {kind === "purchase" && (
+        <>
+          <div className="grid grid-cols-2 gap-3">
+            <Field label={`Total paid${cur ? ` (${cur})` : ""}`}><input name="cost" inputMode="decimal" className="input num" required placeholder="0.00" /></Field>
+            <Field label="Supplier"><input name="supplier" className="input" placeholder="Optional" /></Field>
+          </div>
+          <Field label="Paid from" hint={accountId ? "Also recorded as an expense in the cash book." : "Not recorded in the cash book."}>
+            <select name="accountId" className="input" value={accountId} onChange={(e) => setAccountId(e.target.value)}>
+              {accounts.map((a) => <option key={a.id} value={a.id}>{a.name} · {a.currency}</option>)}
+              <option value="">Don&apos;t record in cash book</option>
+            </select>
+          </Field>
+        </>
+      )}
+      {kind === "waste" && (
+        <Field label="Why was it wasted?">
+          <select name="reason" className="input" required defaultValue="">
+            <option value="" disabled>Choose a reason</option>
+            {REASONS.map((r) => <option key={r}>{r}</option>)}
+          </select>
+        </Field>
+      )}
+      <Field label="Note"><input name="note" className="input" placeholder={kind === "use" ? "e.g. deep clean, event" : "Optional"} /></Field>
+    </FormDialog>
+  );
+}
+
+export function DeleteSupplyMove({ id, linked }: { id: string; linked: boolean }) {
+  return (
+    <ConfirmAction action={deleteSupplyMoveAction} fields={{ id }} className="rounded-lg p-1.5 text-faint hover:bg-surface-2 hover:text-ink"
+      confirmText={linked ? "Delete this purchase? Its cash-book expense is deleted too." : "Delete this entry?"}>
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>
+    </ConfirmAction>
+  );
+}

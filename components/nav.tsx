@@ -11,6 +11,7 @@ const I = {
   transactions: "M7 7h13M17 3l4 4-4 4M17 17H4M7 21l-4-4 4-4",
   accounts: "M3 10h18M5 6h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2zM7 15h3",
   categories: "M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01",
+  supplies: "M20 7 12 3 4 7v10l8 4 8-4zM4 7l8 4 8-4M12 11v10",
   staff: "M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8",
   settings: "M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z",
 };
@@ -20,6 +21,7 @@ export const NAV = [
   { href: "/transactions", label: "Transactions", icon: I.transactions },
   { href: "/accounts", label: "Accounts", icon: I.accounts },
   { href: "/staff", label: "Staff", icon: I.staff },
+  { href: "/supplies", label: "Supplies", icon: I.supplies },
   { href: "/categories", label: "Categories", icon: I.categories },
   { href: "/settings", label: "Settings", icon: I.settings },
 ];
@@ -90,7 +92,7 @@ export function Sidebar({ user, company, companies }: { user: { name: string; em
 
 export function MobileNav({ companyName }: { companyName: string }) {
   const path = usePathname();
-  const items = NAV.slice(0, 4).concat(NAV[5]);
+  const items = ["/dashboard", "/transactions", "/supplies", "/staff", "/settings"].map((h) => NAV.find((n) => n.href === h)!);
   return (
     <>
       <header className="sticky top-0 z-20 flex items-center gap-2.5 border-b border-line bg-bg/85 px-4 py-3 backdrop-blur md:hidden">
