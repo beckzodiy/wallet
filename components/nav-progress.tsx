@@ -40,6 +40,11 @@ export function NavProgress() {
     document.addEventListener("click", onClick);
     return () => document.removeEventListener("click", onClick);
   }, []);
+  useEffect(() => {
+    const el = document.documentElement;
+    if (pending) el.dataset.navPending = "1";
+    else delete el.dataset.navPending;
+  }, [pending]);
   if (!pending) return null;
   return (
     <div className="pointer-events-none fixed inset-x-0 top-0 z-50 h-0.5 overflow-hidden" role="progressbar" aria-label="Loading">

@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { batch, dayTs, first, newId, nowTs, run } from "@/lib/db";
 import { getWorkspace } from "@/lib/workspace";
 import { parseAmount, toMinor } from "@/lib/money";
-import { SUPPLY_CATEGORIES, SUPPLY_UNITS, WASTE_REASONS } from "@/lib/supplies";
+import { SUPPLY_UNITS, WASTE_REASONS } from "@/lib/supplies";
 import type { ActionState } from "./actions";
 
 const str = (fd: FormData, k: string) => (typeof fd.get(k) === "string" ? String(fd.get(k)).trim() : "");
@@ -26,11 +26,13 @@ export async function saveSupplyItemAction(_: ActionState, fd: FormData): Promis
   const id = str(fd, "id");
   const name = str(fd, "name");
   const kitchenId = str(fd, "kitchenId");
-  const category = str(fd, "category");
+  const picked = str(fd, "category");
+  const category = (picked === "__new" ? str(fd, "newCategory") : picked).replace(/\s+/g, " ").trim();
   const unit = str(fd, "unit");
   const minStock = str(fd, "minStock") ? parseAmount(fd.get("minStock")) : 0;
   if (!name) return fail("Item name is required.");
-  if (!SUPPLY_CATEGORIES.includes(category)) return fail("Pick a category.");
+  if (!category) return fail(picked === "__new" ? "Type a name for the new category." : "Pick a category.");
+  if (category.length > 40) return fail("Category name is too long (40 characters max).");
   if (!SUPPLY_UNITS.includes(unit)) return fail("Pick a unit.");
   if (Number.isNaN(minStock)) return fail("Minimum stock must be a number.");
   if (!(await first(`SELECT id FROM "SupplyKitchen" WHERE id = ? AND companyId = ?`, kitchenId, ws.company.id))) return fail("Pick a kitchen.");

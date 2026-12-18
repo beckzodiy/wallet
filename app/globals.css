@@ -97,3 +97,12 @@ a.card:active { transform: scale(.99); }
   .fade-in, .skeleton, .nav-progress, dialog[open] { animation: none; }
   .press:active, a.card:active { transform: none; }
 }
+
+/* Any in-page link answers the tap at once */
+main a { transition: opacity .12s ease, transform .12s ease, background-color .15s ease; }
+main a:active { opacity: .6; }
+main a.chip:active { transform: scale(.95); opacity: 1; }
+/* While the next page loads, the current one dims so the tap clearly registered */
+main { transition: opacity .15s ease; }
+html[data-nav-pending] main { opacity: .55; transition-delay: .08s; }
+@media (prefers-reduced-motion: reduce) { main a.chip:active { transform: none; } }
