@@ -127,3 +127,20 @@ html[data-nav-pending] main { opacity: .55; transition-delay: .08s; }
 @keyframes splash-breathe { 50% { transform: scale(1.05); } }
 @keyframes splash-bar { from { transform: translateX(-110%); } to { transform: translateX(260%); } }
 @media (prefers-reduced-motion: reduce) { .splash-logo, .splash-bar { animation: none; } }
+
+/* Odometer: every digit rolls up through a strip of numbers and stops on its value */
+.odo { display: inline-flex; white-space: pre; }
+.odo-digit { display: inline-block; height: 1.15em; line-height: 1.15em; overflow: hidden; vertical-align: bottom; }
+.odo-strip { display: flex; flex-direction: column; transform: translateY(calc(var(--d) * -1.15em)); animation: odo-roll 1.3s cubic-bezier(.2,.8,.2,1) both; }
+.odo-strip > span { height: 1.15em; }
+@keyframes odo-roll { from { transform: translateY(0); } }
+
+/* Dashboard: cards rise in one after another, chart bars grow up from the axis */
+.rise { animation: rise .55s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes rise { from { opacity: 0; transform: translateY(14px); } }
+.grow-up { transform-box: fill-box; transform-origin: bottom; animation: grow-up .9s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes grow-up { from { transform: scaleY(0); } }
+.grow-right { transform-origin: left; animation: grow-right .9s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes grow-right { from { transform: scaleX(0); } }
+
+@media (prefers-reduced-motion: reduce) { .odo-strip, .rise, .grow-up, .grow-right { animation: none; } }

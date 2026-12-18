@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Odometer } from "@/components/odometer";
 import { getWorkspace } from "@/lib/workspace";
 import { adminStaffIds } from "@/lib/admins";
 import { getStaffSummary } from "@/lib/finance";
@@ -87,7 +88,7 @@ export default async function StaffPage() {
 function Stat({ label, values, tone, hint }: { label: string; values: Map<string, number>; tone: string; hint: string }) {
   const entries = [...values].filter(([, v]) => v !== 0);
   return (
-    <div className="card p-4 sm:p-5">
+    <div className="rise card p-4 sm:p-5">
       <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">{label}</p>
       <div className={`num mt-2 text-xl font-bold tracking-tight sm:text-2xl ${tone}`}>
         {entries.length ? entries.map(([c, v]) => <p key={c}>{formatMoney(v, c)}</p>) : <p className="text-faint">—</p>}
