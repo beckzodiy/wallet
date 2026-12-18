@@ -7,6 +7,7 @@ import { parseAmount } from "@/lib/money";
 import { WASTE_REASONS } from "@/lib/supplies";
 import { hashPassword, verifyPassword } from "@/lib/crypto";
 import { getWorkspace } from "@/lib/workspace";
+import { canManage, endAdminSessions, removeAdminStmts, staffAdminEmail } from "@/lib/admins";
 import { createStaffSession, destroyStaffSession, requireStaffMe } from "@/lib/staff-auth";
 import type { ActionState } from "./actions";
 
@@ -30,8 +31,9 @@ export async function setStaffLoginAction(_: ActionState, fd: FormData): Promise
     [`INSERT INTO "StaffLogin" (staffId, username, passwordHash, createdAt, updatedAt) VALUES (?, ?, ?, ?, ?)
       ON CONFLICT(staffId) DO UPDATE SET username = excluded.username, passwordHash = excluded.passwordHash, updatedAt = excluded.updatedAt`,
       staffId, username, await hashPassword(password), now, now],
-    // New password → sign out their old devices.
+    // New password → sign out their old devices (admin sessions too).
     [`DELETE FROM "StaffSession" WHERE staffId = ?`, staffId],
+    ...(await endAdminSessions(staffId)),
   ]);
   revalidatePath("/staff", "layout");
   return { ok: true, at: Date.now() };
@@ -42,10 +44,46 @@ export async function revokeStaffLoginAction(_: ActionState, fd: FormData): Prom
   const staffId = str(fd, "staffId");
   if (!(await first(`SELECT id FROM "Staff" WHERE id = ? AND companyId = ?`, staffId, ws.company.id))) return fail("Staff member not found.");
   // Removes only the login and its sessions. The ledger is untouched.
+  // Without a login they can't sign in as admin either, so admin is taken away too.
   await batch([
     [`DELETE FROM "StaffSession" WHERE staffId = ?`, staffId],
     [`DELETE FROM "StaffLogin" WHERE staffId = ?`, staffId],
+    ...(await removeAdminStmts(staffId, ws.company.id)),
   ]);
+  revalidatePath("/staff", "layout");
+  return { ok: true, at: Date.now() };
+}
+
+/* ── Admin side: make a staff member a workspace admin ── */
+
+export async function makeStaffAdminAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const ws = await getWorkspace();
+  if (!canManage(ws.role)) return fail("Only the owner or an admin can do this.");
+  const staffId = str(fd, "staffId");
+  const staff = await first<{ id: string; name: string }>(`SELECT id, name FROM "Staff" WHERE id = ? AND companyId = ?`, staffId, ws.company.id);
+  if (!staff) return fail("Staff member not found.");
+  if (!(await first(`SELECT staffId FROM "StaffLogin" WHERE staffId = ?`, staffId))) return fail(`Give ${staff.name} a login first (Staff portal access, above).`);
+  if (await first(`SELECT staffId FROM "StaffAdmin" WHERE staffId = ?`, staffId)) return { ok: true, at: Date.now() };
+  const email = staffAdminEmail(staffId);
+  const now = nowTs();
+  const existing = await first<{ id: string }>(`SELECT id FROM "User" WHERE email = ?`, email);
+  const userId = existing?.id ?? newId();
+  await batch([
+    ...(existing ? [] : [[`INSERT INTO "User" (id, email, name, passwordHash, createdAt, updatedAt) VALUES (?, ?, ?, '!', ?, ?)`, userId, email, staff.name, now, now] as [string, ...unknown[]]]),
+    [`INSERT INTO "Membership" (id, userId, companyId, role, createdAt) VALUES (?, ?, ?, 'admin', ?) ON CONFLICT(userId, companyId) DO NOTHING`, newId(), userId, ws.company.id, now],
+    [`INSERT INTO "StaffAdmin" (staffId, userId, companyId, createdAt) VALUES (?, ?, ?, ?)`, staffId, userId, ws.company.id, now],
+  ]);
+  revalidatePath("/staff", "layout");
+  return { ok: true, at: Date.now() };
+}
+
+export async function removeStaffAdminAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const ws = await getWorkspace();
+  if (!canManage(ws.role)) return fail("Only the owner or an admin can do this.");
+  const staffId = str(fd, "staffId");
+  if (!(await first(`SELECT id FROM "Staff" WHERE id = ? AND companyId = ?`, staffId, ws.company.id))) return fail("Staff member not found.");
+  // Only removes role 'admin' memberships, so the owner can never be removed this way.
+  await batch(await removeAdminStmts(staffId, ws.company.id));
   revalidatePath("/staff", "layout");
   return { ok: true, at: Date.now() };
 }
