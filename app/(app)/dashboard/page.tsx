@@ -7,6 +7,8 @@ import { formatMoney } from "@/lib/money";
 import { addMonths, dayLabel, monthLabel } from "@/lib/dates";
 import { PageHeader } from "@/components/page-header";
 import { AddTransactionButton } from "@/components/tx-form";
+import { Odometer } from "@/components/odometer";
+import { convert, getRates } from "@/lib/rates";
 
 export const metadata = { title: "Dashboard" };
 
@@ -25,6 +27,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     getStaffSummary(cid),
     getCategories(cid),
   ]);
+  const { rates } = await getRates(cid, ws.company.defaultCurrency);
 
   // Currencies in use. Amounts in different currencies are never added together.
   const currencies = [...new Set([...accounts.map((a) => a.currency), ...monthly.map((m) => m.currency)])];
@@ -39,7 +42,14 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
   });
   const now = series[5];
   const prev = series[4];
-  const totalBalance = accounts.filter((a) => a.currency === cur).reduce((s, a) => s + a.balance, 0);
+  // All accounts in the shown currency, converted with the workspace's rates; accounts with no rate are left out.
+  let totalBalance = 0, converted = 0;
+  for (const a of accounts) {
+    const v = convert(a.balance, a.currency, cur, ws.company.defaultCurrency, rates);
+    if (v === null) continue;
+    totalBalance += v;
+    if (a.currency !== cur) converted++;
+  }
   const spend = breakdown.filter((b) => b.currency === cur);
   const spendTotal = spend.reduce((s, b) => s + b.total, 0);
 
@@ -68,17 +78,17 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {/* KPIs */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Total balance" value={formatMoney(totalBalance - staffOwed, cur)}
-          hint={staffOwed > 0 ? `${formatMoney(totalBalance, cur)} in accounts − ${formatMoney(staffOwed, cur)} staff owe` : `${accounts.filter((a) => a.currency === cur).length} accounts`} strong />
-        <Kpi label="Income this month" value={formatMoney(now.income, cur)} tone="pos" delta={delta(now.income, prev.income)} />
-        <Kpi label="Expenses this month" value={formatMoney(now.expense, cur)} tone="neg" delta={delta(now.expense, prev.expense)} invert />
-        <Kpi label="Net this month" value={formatMoney(now.income - now.expense, cur, { sign: true })}
+        <Kpi i={0} label="Total balance" value={formatMoney(totalBalance - staffOwed, cur)}
+          hint={staffOwed > 0 ? `${formatMoney(totalBalance, cur)} in accounts − ${formatMoney(staffOwed, cur)} staff owe` : `${accounts.length} accounts${converted ? ` · ${converted} converted to ${cur}` : ""}`} strong />
+        <Kpi i={1} label="Income this month" value={formatMoney(now.income, cur)} tone="pos" delta={delta(now.income, prev.income)} />
+        <Kpi i={2} label="Expenses this month" value={formatMoney(now.expense, cur)} tone="neg" delta={delta(now.expense, prev.expense)} invert />
+        <Kpi i={3} label="Net this month" value={formatMoney(now.income - now.expense, cur, { sign: true })}
           tone={now.income - now.expense >= 0 ? "pos" : "neg"} hint={`Last month ${formatMoney(prev.income - prev.expense, cur, { sign: true })}`} />
       </section>
 
       <section className="mt-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         {/* Cash flow chart */}
-        <div className="card p-5">
+        <div className="rise card p-5" style={{ animationDelay: "280ms" }}>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-semibold">Cash flow</h2>
             <div className="flex gap-4 text-xs text-muted">
@@ -90,7 +100,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
 
         {/* Spending by category */}
-        <div className="card p-5">
+        <div className="rise card p-5" style={{ animationDelay: "340ms" }}>
           <div className="mb-4 flex items-center justify-between">
             <h2 className="font-semibold">Spending · {monthLabel(month)}</h2>
             <Link href={`/transactions?type=expense&month=${month}`} className="text-xs font-medium text-muted hover:text-ink">Details →</Link>
@@ -105,7 +115,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                       <span className="num font-medium">{formatMoney(b.total, cur)}</span>
                     </div>
                     <div className="h-1.5 overflow-hidden rounded-full bg-surface-2">
-                      <div className="h-full rounded-full" style={{ width: `${Math.max(2, (b.total / spendTotal) * 100)}%`, background: b.color }} />
+                      <div className="grow-right h-full rounded-full" style={{ width: `${Math.max(2, (b.total / spendTotal) * 100)}%`, background: b.color, animationDelay: "500ms" }} />
                     </div>
                   </Link>
                 </li>
@@ -117,7 +127,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <section className="mt-4 grid gap-4 lg:grid-cols-[1.6fr_1fr]">
         {/* Recent */}
-        <div className="card overflow-hidden">
+        <div className="rise card overflow-hidden" style={{ animationDelay: "400ms" }}>
           <div className="flex items-center justify-between px-5 pb-2 pt-5">
             <h2 className="font-semibold">Recent transactions</h2>
             <Link href="/transactions" className="text-xs font-medium text-muted hover:text-ink">View all →</Link>
@@ -146,7 +156,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           )}
         </div>
 
-        <div className="space-y-4">
+        <div className="rise space-y-4" style={{ animationDelay: "460ms" }}>
           {/* Accounts */}
           <div className="card p-5">
             <div className="mb-3 flex items-center justify-between">
@@ -198,14 +208,14 @@ function delta(now: number, prev: number) {
   return Math.round(((now - prev) / prev) * 100);
 }
 
-function Kpi({ label, value, hint, tone, delta, invert, strong }: {
-  label: string; value: string; hint?: string; tone?: "pos" | "neg"; delta?: number | null; invert?: boolean; strong?: boolean;
+function Kpi({ i = 0, label, value, hint, tone, delta, invert, strong }: {
+  i?: number; label: string; value: string; hint?: string; tone?: "pos" | "neg"; delta?: number | null; invert?: boolean; strong?: boolean;
 }) {
   const good = delta == null ? null : invert ? delta <= 0 : delta >= 0;
   return (
-    <div className={`card p-4 sm:p-5 ${strong ? "bg-gradient-to-br from-brand/10 to-transparent" : ""}`}>
+    <div className={`rise card p-4 sm:p-5 ${strong ? "bg-gradient-to-br from-brand/10 to-transparent" : ""}`} style={{ animationDelay: `${i * 70}ms` }}>
       <p className="text-xs font-medium text-muted">{label}</p>
-      <p className={`num mt-1.5 truncate text-lg font-bold tracking-tight sm:text-2xl ${tone === "pos" ? "text-pos" : tone === "neg" ? "text-neg" : ""}`}>{value}</p>
+      <p className={`num mt-1.5 truncate text-lg font-bold tracking-tight sm:text-2xl ${tone === "pos" ? "text-pos" : tone === "neg" ? "text-neg" : ""}`}><Odometer value={value} delay={120 + i * 70} /></p>
       {delta != null ? (
         <p className={`mt-1 text-xs font-medium ${good ? "text-pos" : "text-neg"}`}>{delta >= 0 ? "▲" : "▼"} {Math.abs(delta)}% vs last month</p>
       ) : hint ? <p className="mt-1 truncate text-xs text-faint">{hint}</p> : <p className="mt-1 text-xs text-faint">&nbsp;</p>}
@@ -230,10 +240,10 @@ function BarChart({ series, cur }: { series: { month: string; income: number; ex
         const hi = (s.income / max) * (H - 10), he = (s.expense / max) * (H - 10);
         return (
           <g key={s.month}>
-            <rect x={x - bw - 2} y={H - hi} width={bw} height={hi} rx="4" fill="var(--pos)">
+            <rect className="grow-up" style={{ animationDelay: `${400 + i * 70}ms` }} x={x - bw - 2} y={H - hi} width={bw} height={hi} rx="4" fill="var(--pos)">
               <title>{`${monthLabel(s.month)} income: ${formatMoney(s.income, cur)}`}</title>
             </rect>
-            <rect x={x + 2} y={H - he} width={bw} height={he} rx="4" fill="var(--neg)" opacity=".85">
+            <rect className="grow-up" style={{ animationDelay: `${440 + i * 70}ms` }} x={x + 2} y={H - he} width={bw} height={he} rx="4" fill="var(--neg)" opacity=".85">
               <title>{`${monthLabel(s.month)} expenses: ${formatMoney(s.expense, cur)}`}</title>
             </rect>
             <text x={x} y={H + 17} fontSize="11" textAnchor="middle" fill="var(--muted)">{monthLabel(s.month)}</text>

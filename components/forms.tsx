@@ -4,7 +4,7 @@ import { useState } from "react";
 import {
   archiveAccountAction, changePasswordAction, deleteAccountAction, deleteCategoryAction, deleteStaffAction,
   deleteStaffEntryAction, recordStaffEntryAction, saveAccountAction, saveCategoryAction, saveStaffAction,
-  updateCompanyAction, updateProfileAction,
+  saveRatesAction, updateCompanyAction, updateProfileAction,
 } from "@/app/actions";
 import { CURRENCIES } from "@/lib/money";
 import { ColorField, ConfirmAction, ErrorText, Field, FormDialog, SubmitButton, useFormAction } from "./ui";
@@ -15,7 +15,7 @@ const iconBtn = "rounded-lg p-1.5 text-faint hover:bg-surface-2 hover:text-ink";
 
 /* ───── Accounts ───── */
 
-export type AccountInit = { id: string; name: string; type: string; currency: string; color: string; opening: string; archived: boolean };
+export type AccountInit = { id: string; name: string; type: string; currency: string; color: string; opening: string; archived: boolean; txCount?: number };
 
 export function AccountDialog({ init, defaultCurrency }: { init?: AccountInit; defaultCurrency: string }) {
   return (
@@ -40,8 +40,8 @@ export function AccountDialog({ init, defaultCurrency }: { init?: AccountInit; d
             {["cash", "bank", "card", "savings", "other"].map((t) => <option key={t} value={t} className="capitalize">{t[0].toUpperCase() + t.slice(1)}</option>)}
           </select>
         </Field>
-        <Field label="Currency" hint={init ? "Can't change after creation." : undefined}>
-          <select name="currency" className="input" defaultValue={init?.currency ?? defaultCurrency} disabled={!!init}>
+        <Field label="Currency" hint={init && (init.txCount ?? 0) > 0 ? "Fixed once the account has transactions." : undefined}>
+          <select name="currency" className="input" defaultValue={init?.currency ?? defaultCurrency} disabled={!!init && (init.txCount ?? 0) > 0}>
             {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
           </select>
         </Field>
@@ -184,6 +184,23 @@ export function CompanySettings({ name, currency }: { name: string; currency: st
           {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} — {c.name}</option>)}
         </select>
       </Field>
+    </InlineForm>
+  );
+}
+
+export function RatesSettings({ base, rows, saved }: { base: string; rows: { currency: string; rate: number | null }[]; saved: boolean }) {
+  return (
+    <InlineForm action={saveRatesAction} button="Save rates">
+      <p className="text-sm text-muted">How much one unit is worth in {base}. Totals use these to show everything in {base}.</p>
+      {rows.map((r) => (
+        <Field key={r.currency} label={`1 ${r.currency} =`}>
+          <div className="flex items-center gap-2">
+            <input name={`rate_${r.currency}`} className="input num" inputMode="decimal" defaultValue={r.rate ?? ""} placeholder="e.g. 3.5" />
+            <span className="text-sm font-semibold text-muted">{base}</span>
+          </div>
+        </Field>
+      ))}
+      {!saved && <p className="text-xs text-warn">Using the default rate for now. Saving needs a one-time database update.</p>}
     </InlineForm>
   );
 }

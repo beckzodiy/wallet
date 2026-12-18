@@ -2,6 +2,7 @@ import Link from "next/link";
 import { getWorkspace } from "@/lib/workspace";
 import { getAccounts } from "@/lib/finance";
 import { formatMoney, fromMinor } from "@/lib/money";
+import { convert, getRates } from "@/lib/rates";
 import { PageHeader, Empty } from "@/components/page-header";
 import { AccountDialog } from "@/components/forms";
 
@@ -14,6 +15,12 @@ export default async function AccountsPage() {
   const archived = accounts.filter((a) => a.archived);
   const totals = new Map<string, number>();
   for (const a of active) totals.set(a.currency, (totals.get(a.currency) ?? 0) + a.balance);
+  const base = ws.company.defaultCurrency;
+  const { rates } = await getRates(ws.company.id, base);
+  let combined: number | null = 0;
+  for (const [c, v] of totals) { const x = convert(v, c, base, base, rates); combined = combined === null || x === null ? null : combined + x; }
+  const parts = [...totals].map(([c, v]) => formatMoney(v, c));
+  if (totals.size > 1 && combined !== null) parts.push(`≈ ${formatMoney(combined, base)} total`);
 
   const Card = ({ a }: { a: (typeof accounts)[number] }) => (
     <div className={`card flex items-center gap-4 p-4 ${a.archived ? "opacity-60" : ""}`}>
@@ -29,13 +36,13 @@ export default async function AccountsPage() {
         <p className="text-xs text-faint">{a.currency}</p>
       </div>
       <AccountDialog defaultCurrency={ws.company.defaultCurrency}
-        init={{ id: a.id, name: a.name, type: a.type, currency: a.currency, color: a.color, opening: String(fromMinor(a.openingBalance, a.currency)), archived: !!a.archived }} />
+        init={{ id: a.id, name: a.name, type: a.type, currency: a.currency, color: a.color, opening: String(fromMinor(a.openingBalance, a.currency)), archived: !!a.archived, txCount: a.txCount }} />
     </div>
   );
 
   return (
     <>
-      <PageHeader title="Accounts" subtitle={[...totals].map(([c, v]) => formatMoney(v, c)).join("  ·  ") || "Cash boxes, bank accounts and cards"}>
+      <PageHeader title="Accounts" subtitle={parts.join("  ·  ") || "Cash boxes, bank accounts and cards"}>
         <AccountDialog defaultCurrency={ws.company.defaultCurrency} />
       </PageHeader>
       {active.length === 0 ? <Empty title="No accounts yet" text="Add a cash box or bank account to start recording money." /> : (
