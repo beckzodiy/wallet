@@ -13,9 +13,15 @@ export const SUPPLY_UNITS = ["pcs", "pack", "box", "roll", "bottle", "kg", "g", 
 export const WASTE_REASONS = ["Expired", "Spoiled", "Damaged / broken", "Spilled", "Over-used", "Wrong order", "Other"];
 
 export type Kitchen = { id: string; name: string };
+
+/** A location named "Storage" (or Store room, Sklad, Склад…) is the storage room: you buy into it and give items out to kitchens. */
+export function isStorage(name: string) {
+  return /^(storage|store ?room|stock ?room|warehouse|sklad|склад)\b/i.test(name.trim());
+}
 export type Item = { id: string; kitchenId: string; kitchenName: string; name: string; category: string; unit: string; minStock: number; archived: number };
+// in/out = handed from the storage room to a kitchen; `reason` holds the other side's move id.
 export type Move = {
-  id: string; itemId: string; kind: "purchase" | "use" | "waste" | "count"; qty: number; costMinor: number; currency: string;
+  id: string; itemId: string; kind: "purchase" | "use" | "waste" | "count" | "in" | "out"; qty: number; costMinor: number; currency: string;
   date: string; reason: string; note: string; createdAt: string; transactionId: string | null;
   staffName: string | null; // set when a staff member logged it from the staff portal
 };
@@ -80,6 +86,12 @@ export function computeItem(item: Item, moves: Move[], today: string, defaultCur
       if (m.qty > 0 && m.costMinor > 0) unitCosts.push(m.costMinor / m.qty);
       if (inMonth) spendMonth += m.costMinor;
       if (m.date.slice(0, 7) === prevMonth) spendPrevMonth += m.costMinor;
+    } else if (m.kind === "in") {
+      // Received from storage: adds stock at storage's cost, but is not new spending.
+      stock += m.qty; buyQty += m.qty; buyCost += m.costMinor;
+    } else if (m.kind === "out") {
+      // Given out to a kitchen: leaves storage, but is not usage.
+      stock -= m.qty;
     } else if (m.kind === "use") {
       stock -= m.qty; consumed = m.qty; useQtyAll += m.qty;
     } else if (m.kind === "waste") {

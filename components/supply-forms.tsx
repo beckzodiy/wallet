@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import {
-  archiveSupplyItemAction, deleteSupplyMoveAction, recordSupplyMoveAction, saveKitchenAction, saveSupplyItemAction,
+  archiveSupplyItemAction, deleteSupplyMoveAction, giveFromStorageAction, recordSupplyMoveAction, saveKitchenAction, saveSupplyItemAction,
 } from "@/app/supply-actions";
 import { staffDeleteSupplyAction, staffRecordSupplyAction } from "@/app/staff-actions";
 import { ConfirmAction, Field, FormDialog } from "./ui";
@@ -35,7 +35,9 @@ export function KitchenDialog({ init }: { init?: { id: string; name: string } })
     <FormDialog title={init ? "Rename kitchen" : "New kitchen"} action={saveKitchenAction} submitLabel={init ? "Save" : "Add"}
       trigger={init ? "Rename" : <><Plus />Kitchen</>} triggerClassName={init ? "text-xs font-medium text-muted hover:text-ink" : "btn-ghost"}>
       {init && <input type="hidden" name="id" value={init.id} />}
-      <Field label="Name"><input name="name" className="input" defaultValue={init?.name} placeholder="e.g. Main kitchen, Bar, Bakery" required /></Field>
+      <Field label="Name" hint={init ? undefined : "Name it Storage to make it your storage room: buy into it, then give items to kitchens."}>
+        <input name="name" className="input" defaultValue={init?.name} placeholder="e.g. Main kitchen, Bar, Storage" required />
+      </Field>
     </FormDialog>
   );
 }
@@ -129,10 +131,37 @@ export function SupplyMoveDialog({ kind, item, accounts, today, compact, staff }
   );
 }
 
-export function DeleteSupplyMove({ id, linked }: { id: string; linked: boolean }) {
+/** Storage room → kitchen. The kitchen gets the same item (made for it if needed). */
+export function GiveDialog({ item, kitchens, today, compact }: {
+  item: { id: string; name: string; unit: string; stock: number }; kitchens: { id: string; name: string }[]; today: string; compact?: boolean;
+}) {
+  if (kitchens.length === 0) return null;
+  return (
+    <FormDialog title={`Give to kitchen: ${item.name}`} action={giveFromStorageAction} submitLabel="Give"
+      trigger={compact ? "Give →" : "Give to kitchen →"} triggerClassName={compact ? "rounded-lg border border-brand/40 bg-brand/10 px-2.5 py-1 text-xs font-medium text-brand hover:bg-brand/20" : "btn-primary"}>
+      <input type="hidden" name="itemId" value={item.id} />
+      <p className="-mt-2 text-sm text-muted">Storage has <b className="text-ink">{item.stock} {item.unit}</b>. It moves to the kitchen&apos;s own stock, so their use and waste show there.</p>
+      <Field label="Kitchen">
+        <select name="kitchenId" className="input" required defaultValue="">
+          <option value="" disabled>Choose a kitchen</option>
+          {kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+        </select>
+      </Field>
+      <div className="grid grid-cols-2 gap-3">
+        <Field label={`Quantity (${item.unit})`}>
+          <input name="qty" inputMode="decimal" className="input num text-lg font-semibold" required autoFocus placeholder="0" />
+        </Field>
+        <Field label="Date"><input type="date" name="date" className="input" defaultValue={today} required /></Field>
+      </div>
+      <Field label="Note"><input name="note" className="input" placeholder="Optional, e.g. who took it" /></Field>
+    </FormDialog>
+  );
+}
+
+export function DeleteSupplyMove({ id, linked, transfer }: { id: string; linked: boolean; transfer?: boolean }) {
   return (
     <ConfirmAction action={deleteSupplyMoveAction} fields={{ id }} className="rounded-lg p-1.5 text-faint hover:bg-surface-2 hover:text-ink"
-      confirmText={linked ? "Delete this purchase? Its cash-book expense is deleted too." : "Delete this entry?"}>
+      confirmText={linked ? "Delete this purchase? Its cash-book expense is deleted too." : transfer ? "Undo this hand-out? It is removed from both storage and the kitchen." : "Delete this entry?"}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>
     </ConfirmAction>
   );
