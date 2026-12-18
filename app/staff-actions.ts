@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
 import { all, batch, dayTs, first, newId, nowTs, run } from "@/lib/db";
 import { parseAmount } from "@/lib/money";
-import { WASTE_REASONS } from "@/lib/supplies";
+import { WASTE_REASONS, isStorage } from "@/lib/supplies";
 import { hashPassword, verifyPassword } from "@/lib/crypto";
 import { getWorkspace } from "@/lib/workspace";
 import { canManage, endAdminSessions, removeAdminStmts, staffAdminEmail } from "@/lib/admins";
@@ -137,15 +137,16 @@ export async function staffRecordSupplyAction(_: ActionState, fd: FormData): Pro
   const note = str(fd, "note");
   let ts: string;
   try { ts = dayTs(str(fd, "date")); } catch { return fail("Invalid date."); }
-  if (!["use", "waste", "count"].includes(kind)) return fail("You can log usage, waste or a count.");
+  if (!["waste", "count"].includes(kind)) return fail("You can log waste or a stock count.");
   if (Number.isNaN(qty) || (kind !== "count" && qty <= 0)) return fail(kind === "count" ? "Enter how many you counted." : "Quantity must be greater than 0.");
   const reason = kind === "waste" ? str(fd, "reason") : "";
   if (kind === "waste" && !WASTE_REASONS.includes(reason)) return fail("Pick why it was wasted.");
   // Only items in kitchens this person is assigned to.
-  const item = await first<{ companyId: string }>(
-    `SELECT i.companyId FROM "SupplyItem" i JOIN "StaffKitchen" sk ON sk.kitchenId = i.kitchenId
-     WHERE i.id = ? AND sk.staffId = ? AND i.archived = 0`, itemId, me.id);
+  const item = await first<{ companyId: string; kitchenName: string }>(
+    `SELECT i.companyId, k.name AS kitchenName FROM "SupplyItem" i JOIN "StaffKitchen" sk ON sk.kitchenId = i.kitchenId
+     JOIN "SupplyKitchen" k ON k.id = i.kitchenId WHERE i.id = ? AND sk.staffId = ? AND i.archived = 0`, itemId, me.id);
   if (!item || item.companyId !== me.companyId) return fail("You don't have access to this item.");
+  if (kind === "count" && !isStorage(item.kitchenName)) return fail("Only the storage room keeps stock to count.");
   await run(
     `INSERT INTO "SupplyMove" (id, companyId, itemId, kind, qty, costMinor, currency, date, reason, note, transactionId, userId, staffId, createdAt)
      VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, NULL, NULL, ?, ?)`,
