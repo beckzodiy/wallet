@@ -23,8 +23,6 @@ export default async function StaffPage() {
   const people = new Map<string, { id: string; name: string; role: string; phone: string; lastDate: string | null; entries: number; balances: { currency: string; bal: number }[] }>();
   const owed = new Map<string, number>();
   const weOwe = new Map<string, number>();
-  const given = new Map<string, number>();
-  const returned = new Map<string, number>();
   const add = (m: Map<string, number>, c: string, v: number) => m.set(c, (m.get(c) ?? 0) + v);
   for (const r of rows) {
     const p = people.get(r.id) ?? { id: r.id, name: r.name, role: r.role, phone: r.phone, lastDate: null, entries: 0, balances: [] };
@@ -35,11 +33,12 @@ export default async function StaffPage() {
       p.balances.push({ currency: r.currency, bal });
       if (bal > 0) add(owed, r.currency, bal);
       if (bal < 0) add(weOwe, r.currency, -bal);
-      add(given, r.currency, r.given);
-      add(returned, r.currency, r.returned);
     }
     people.set(r.id, p);
   }
+  // Net = what staff owe the company minus what the company owes staff.
+  const net = new Map<string, number>();
+  for (const c of new Set([...owed.keys(), ...weOwe.keys()])) net.set(c, (owed.get(c) ?? 0) - (weOwe.get(c) ?? 0));
   const list = [...people.values()].sort((a, b) =>
     Math.max(0, ...b.balances.map((x) => Math.abs(x.bal))) - Math.max(0, ...a.balances.map((x) => Math.abs(x.bal))));
 
@@ -49,11 +48,12 @@ export default async function StaffPage() {
         <StaffDialog />
       </PageHeader>
 
-      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4">
+      <div className="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-3">
         <Stat label="Total owed by staff" tone="text-warn" values={owed} hint="Money staff must return" />
         <Stat label="Company owes staff" tone="text-pos" values={weOwe} hint="Staff paid from own pocket" />
-        <Stat label="Total money given" tone="text-neg" values={given} hint="Advances, salary, cash" />
-        <Stat label="Total returned" tone="text-pos" values={returned} hint="Repaid or receipts" />
+        <div className="col-span-2 lg:col-span-1">
+          <Stat label="Net owed by staff" tone="text-ink" values={net} hint="Owed by staff − company owes staff" />
+        </div>
       </div>
 
       {list.length === 0 ? <Empty title="No staff yet" text="Add people you give advances or salaries to." /> : (
