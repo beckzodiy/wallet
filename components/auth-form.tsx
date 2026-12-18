@@ -20,8 +20,8 @@ export function AuthForm({ mode }: { mode: "login" | "register" }) {
             <label className="block"><span className="label">Name</span>
               <input name="name" className="input" autoComplete="name" required /></label>
           )}
-          <label className="block"><span className="label">Email</span>
-            <input name="email" type="email" className="input" autoComplete="email" required /></label>
+          <label className="block"><span className="label">{isLogin ? "Email or admin username" : "Email"}</span>
+            <input name="email" type={isLogin ? "text" : "email"} inputMode="email" autoCapitalize="none" spellCheck={false} className="input" autoComplete={isLogin ? "username" : "email"} required /></label>
           <label className="block"><span className="label">Password</span>
             <input name="password" type="password" className="input" autoComplete={isLogin ? "current-password" : "new-password"} minLength={isLogin ? undefined : 8} required /></label>
           <ErrorText state={state} />

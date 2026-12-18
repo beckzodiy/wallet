@@ -7,6 +7,7 @@ import { all, batch, dayTs, first, newId, nowTs, run } from "@/lib/db";
 import { hashPassword, verifyPassword } from "@/lib/crypto";
 import { COMPANY_COOKIE, createSession, destroySession, requireUser } from "@/lib/auth";
 import { createCompanyForUser, getWorkspace } from "@/lib/workspace";
+import { removeAdminStmts } from "@/lib/admins";
 import { formatMoney, parseAmount, toMinor } from "@/lib/money";
 import { balanceSentence, notifyStaff, staffBalances } from "@/lib/notify";
 import { dayLabel } from "@/lib/dates";
@@ -32,6 +33,18 @@ export async function loginAction(_: ActionState, fd: FormData): Promise<ActionS
   const email = str(fd, "email").toLowerCase();
   const password = String(fd.get("password") ?? "");
   if (!email || !password) return fail("Enter your email and password.");
+  if (!email.includes("@")) {
+    // Staff admins sign in with their staff username and password.
+    const admin = await first<{ userId: string; companyId: string; passwordHash: string }>(
+      `SELECT a.userId, a.companyId, l.passwordHash FROM "StaffLogin" l
+       JOIN "StaffAdmin" a ON a.staffId = l.staffId
+       JOIN "Membership" m ON m.userId = a.userId AND m.companyId = a.companyId AND m.role = 'admin'
+       WHERE l.username = ?`, email);
+    if (!admin || !(await verifyPassword(password, admin.passwordHash))) return fail("Wrong username or password. Staff without admin access sign in at /me/login.");
+    await createSession(admin.userId);
+    (await cookies()).set(COMPANY_COOKIE, admin.companyId, { httpOnly: true, secure: true, sameSite: "lax", path: "/", maxAge: 31536000 });
+    redirect("/dashboard");
+  }
   const user = await first<{ id: string; passwordHash: string }>(`SELECT id, passwordHash FROM "User" WHERE email = ?`, email);
   if (!user || !(await verifyPassword(password, user.passwordHash))) return fail("Wrong email or password.");
   await createSession(user.id);
@@ -278,6 +291,9 @@ export async function deleteStaffAction(_: ActionState, fd: FormData): Promise<A
   if (open.length && str(fd, "confirm") !== "yes")
     return fail("This person still has an open balance. Settle it first, or confirm deletion.");
   // Ledger rows cascade; mirrored cash-flow transactions stay, because that money really moved.
+  // If they were an admin, take that away first (membership + sessions).
+  const adminStmts = await removeAdminStmts(id, ws.company.id);
+  if (adminStmts.length) await batch(adminStmts);
   await run(`DELETE FROM "Staff" WHERE id = ? AND companyId = ?`, id, ws.company.id);
   redirect("/staff");
 }

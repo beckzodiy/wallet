@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { getWorkspace } from "@/lib/workspace";
+import { adminStaffIds } from "@/lib/admins";
 import { getStaffSummary } from "@/lib/finance";
 import { all } from "@/lib/db";
 import { formatMoney } from "@/lib/money";
@@ -11,9 +12,10 @@ export const metadata = { title: "Staff" };
 
 export default async function StaffPage() {
   const ws = await getWorkspace();
-  const [rows, logins] = await Promise.all([
+  const [rows, logins, admins] = await Promise.all([
     getStaffSummary(ws.company.id),
     all<{ staffId: string }>(`SELECT l.staffId FROM "StaffLogin" l JOIN "Staff" s ON s.id = l.staffId WHERE s.companyId = ?`, ws.company.id),
+    adminStaffIds(ws.company.id),
   ]);
   const hasLogin = new Set(logins.map((l) => l.staffId));
 
@@ -62,7 +64,7 @@ export default async function StaffPage() {
                 <Link href={`/staff/${p.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-surface-2/60">
                   <div className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-surface-2 font-semibold">{p.name.charAt(0).toUpperCase()}</div>
                   <div className="min-w-0 flex-1">
-                    <p className="truncate font-medium">{p.name} <span className="chip ml-1 bg-surface-2 text-muted">{p.role}</span>{hasLogin.has(p.id) && <span className="chip ml-1 bg-brand/15 text-brand">portal</span>}</p>
+                    <p className="truncate font-medium">{p.name} <span className="chip ml-1 bg-surface-2 text-muted">{p.role}</span>{admins.has(p.id) ? <span className="chip ml-1 bg-brand text-brand-ink">admin</span> : hasLogin.has(p.id) && <span className="chip ml-1 bg-brand/15 text-brand">portal</span>}</p>
                     <p className="truncate text-xs text-muted">{p.entries} entries{p.lastDate ? ` · last ${dayLabel(p.lastDate, true)}` : ""}</p>
                   </div>
                   <div className="text-right">
