@@ -4,6 +4,7 @@ import { useState } from "react";
 import {
   archiveSupplyItemAction, deleteSupplyMoveAction, recordSupplyMoveAction, saveKitchenAction, saveSupplyItemAction,
 } from "@/app/supply-actions";
+import { staffDeleteSupplyAction, staffRecordSupplyAction } from "@/app/staff-actions";
 import { ConfirmAction, Field, FormDialog } from "./ui";
 
 // Kept in sync with lib/supplies.ts (that file is server-only).
@@ -67,18 +68,21 @@ const META = {
   count: { title: "Stock count", btn: "Count", cls: "btn-ghost", submit: "Save count", qty: "Counted on the shelf" },
 } as const;
 
-export function SupplyMoveDialog({ kind, item, accounts, today, compact }: {
-  kind: keyof typeof META; item: { id: string; name: string; unit: string; stock: number }; accounts: { id: string; name: string; currency: string }[]; today: string; compact?: boolean;
+export function SupplyMoveDialog({ kind, item, accounts, today, compact, staff }: {
+  kind: keyof typeof META; item: { id: string; name: string; unit: string; stock?: number }; accounts: { id: string; name: string; currency: string }[]; today: string; compact?: boolean;
+  /** Staff portal: no purchases, and a blind count (expected stock is hidden so it can't be copied). */
+  staff?: boolean;
 }) {
   const m = META[kind];
   const [accountId, setAccountId] = useState(accounts[0]?.id ?? "");
   const cur = accounts.find((a) => a.id === accountId)?.currency;
   return (
-    <FormDialog title={`${m.title}: ${item.name}`} action={recordSupplyMoveAction} submitLabel={m.submit}
+    <FormDialog title={`${m.title}: ${item.name}`} action={staff ? staffRecordSupplyAction : recordSupplyMoveAction} submitLabel={m.submit}
       trigger={m.btn} triggerClassName={compact ? "rounded-lg border border-line px-2.5 py-1 text-xs font-medium hover:bg-surface-2" : m.cls}>
       <input type="hidden" name="itemId" value={item.id} />
       <input type="hidden" name="kind" value={kind} />
-      {kind === "count" && <p className="-mt-2 text-sm text-muted">The app expects <b className="text-ink">{item.stock} {item.unit}</b>. If the shelf has less, the difference is shown as <b>missing</b>, the waste nobody recorded.</p>}
+      {kind === "count" && staff && <p className="-mt-2 text-sm text-muted">Count what is on the shelf right now and enter the exact number.</p>}
+      {kind === "count" && !staff && <p className="-mt-2 text-sm text-muted">The app expects <b className="text-ink">{item.stock} {item.unit}</b>. If the shelf has less, the difference is shown as <b>missing</b>, the waste nobody recorded.</p>}
       <div className="grid grid-cols-2 gap-3">
         <Field label={`${m.qty} (${item.unit})`}>
           <input name="qty" inputMode="decimal" className="input num text-lg font-semibold" required autoFocus placeholder="0" />
@@ -117,6 +121,14 @@ export function DeleteSupplyMove({ id, linked }: { id: string; linked: boolean }
     <ConfirmAction action={deleteSupplyMoveAction} fields={{ id }} className="rounded-lg p-1.5 text-faint hover:bg-surface-2 hover:text-ink"
       confirmText={linked ? "Delete this purchase? Its cash-book expense is deleted too." : "Delete this entry?"}>
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="M3 6h18M8 6V4h8v2M6 6l1 14h10l1-14" /></svg>
+    </ConfirmAction>
+  );
+}
+
+export function StaffUndoMove({ id }: { id: string }) {
+  return (
+    <ConfirmAction action={staffDeleteSupplyAction} fields={{ id }} className="text-xs font-medium text-muted hover:text-ink" confirmText="Undo this entry?">
+      Undo
     </ConfirmAction>
   );
 }

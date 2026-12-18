@@ -1,6 +1,7 @@
 import { getCloudflareContext } from "@opennextjs/cloudflare";
 import { requireStaffMe } from "@/lib/staff-auth";
-import { all } from "@/lib/db";
+import Link from "next/link";
+import { all, first } from "@/lib/db";
 import { staffBalances } from "@/lib/notify";
 import { formatMoney } from "@/lib/money";
 import { dayLabel } from "@/lib/dates";
@@ -16,10 +17,11 @@ type Note = { id: string; title: string; body: string; readAt: string | null; cr
 export default async function Me() {
   const me = await requireStaffMe();
   const { env } = await getCloudflareContext({ async: true });
-  const [balances, entries, notes] = await Promise.all([
+  const [balances, entries, notes, kitchenAccess] = await Promise.all([
     staffBalances(me.id),
     all<Entry>(`SELECT id, type, amountMinor, currency, date, note FROM "StaffTransaction" WHERE staffId = ? ORDER BY date DESC, createdAt DESC LIMIT 200`, me.id),
     all<Note>(`SELECT id, title, body, readAt, createdAt FROM "StaffNotification" WHERE staffId = ? ORDER BY createdAt DESC LIMIT 20`, me.id),
+    first(`SELECT 1 AS x FROM "StaffKitchen" WHERE staffId = ? LIMIT 1`, me.id),
   ]);
   const unread = notes.filter((n) => !n.readAt).length;
   const list = balances.length ? balances : [{ currency: me.defaultCurrency, given: 0, returned: 0 }];
@@ -48,6 +50,13 @@ export default async function Me() {
           </section>
         );
       })}
+
+      {!!kitchenAccess && (
+        <Link href="/me/supplies" className="card mb-3 flex items-center justify-between p-4 hover:bg-surface-2">
+          <div><p className="font-semibold">Kitchen supplies</p><p className="text-xs text-muted">Log usage, waste and stock counts</p></div>
+          <span className="text-xl text-muted">›</span>
+        </Link>
+      )}
 
       <div className="mb-6"><PushToggle vapidKey={(env as CloudflareEnv).VAPID_PUBLIC_KEY} /></div>
 

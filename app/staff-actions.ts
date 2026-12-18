@@ -2,7 +2,9 @@
 
 import { redirect } from "next/navigation";
 import { revalidatePath } from "next/cache";
-import { batch, first, nowTs, run } from "@/lib/db";
+import { all, batch, dayTs, first, newId, nowTs, run } from "@/lib/db";
+import { parseAmount } from "@/lib/money";
+import { WASTE_REASONS } from "@/lib/supplies";
 import { hashPassword, verifyPassword } from "@/lib/crypto";
 import { getWorkspace } from "@/lib/workspace";
 import { createStaffSession, destroyStaffSession, requireStaffMe } from "@/lib/staff-auth";
@@ -69,4 +71,59 @@ export async function markNotificationsReadAction() {
   const me = await requireStaffMe();
   await run(`UPDATE "StaffNotification" SET readAt = ? WHERE staffId = ? AND readAt IS NULL`, nowTs(), me.id);
   revalidatePath("/me");
+}
+
+/* ── Supplies: admin chooses kitchens, staff log use / waste / counts ── */
+
+export async function setStaffKitchensAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const ws = await getWorkspace();
+  const staffId = str(fd, "staffId");
+  if (!(await first(`SELECT id FROM "Staff" WHERE id = ? AND companyId = ?`, staffId, ws.company.id))) return fail("Staff member not found.");
+  const wanted = fd.getAll("kitchenId").map(String);
+  const valid = await all<{ id: string }>(`SELECT id FROM "SupplyKitchen" WHERE companyId = ?`, ws.company.id);
+  const ids = wanted.filter((k) => valid.some((v) => v.id === k));
+  // Replaces this person's kitchen access list (permissions only; no supply data is touched).
+  await batch([
+    [`DELETE FROM "StaffKitchen" WHERE staffId = ?`, staffId],
+    ...ids.map((k) => [`INSERT INTO "StaffKitchen" (staffId, kitchenId, createdAt) VALUES (?, ?, ?)`, staffId, k, nowTs()] as [string, ...unknown[]]),
+  ]);
+  revalidatePath("/staff", "layout");
+  return { ok: true, at: Date.now() };
+}
+
+export async function staffRecordSupplyAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await requireStaffMe();
+  const itemId = str(fd, "itemId");
+  const kind = str(fd, "kind");
+  const qty = parseAmount(fd.get("qty"));
+  const note = str(fd, "note");
+  let ts: string;
+  try { ts = dayTs(str(fd, "date")); } catch { return fail("Invalid date."); }
+  if (!["use", "waste", "count"].includes(kind)) return fail("You can log usage, waste or a count.");
+  if (Number.isNaN(qty) || (kind !== "count" && qty <= 0)) return fail(kind === "count" ? "Enter how many you counted." : "Quantity must be greater than 0.");
+  const reason = kind === "waste" ? str(fd, "reason") : "";
+  if (kind === "waste" && !WASTE_REASONS.includes(reason)) return fail("Pick why it was wasted.");
+  // Only items in kitchens this person is assigned to.
+  const item = await first<{ companyId: string }>(
+    `SELECT i.companyId FROM "SupplyItem" i JOIN "StaffKitchen" sk ON sk.kitchenId = i.kitchenId
+     WHERE i.id = ? AND sk.staffId = ? AND i.archived = 0`, itemId, me.id);
+  if (!item || item.companyId !== me.companyId) return fail("You don't have access to this item.");
+  await run(
+    `INSERT INTO "SupplyMove" (id, companyId, itemId, kind, qty, costMinor, currency, date, reason, note, transactionId, userId, staffId, createdAt)
+     VALUES (?, ?, ?, ?, ?, 0, ?, ?, ?, ?, NULL, NULL, ?, ?)`,
+    newId(), me.companyId, itemId, kind, qty, me.defaultCurrency, ts, reason, note, me.id, nowTs(),
+  );
+  revalidatePath("/me/supplies");
+  revalidatePath("/supplies", "layout");
+  return { ok: true, at: Date.now() };
+}
+
+/** Staff can undo their own entry on the same day only (mistakes happen); after that, ask the manager. */
+export async function staffDeleteSupplyAction(_: ActionState, fd: FormData): Promise<ActionState> {
+  const me = await requireStaffMe();
+  const res = await run(`DELETE FROM "SupplyMove" WHERE id = ? AND staffId = ? AND substr(createdAt, 1, 10) = ?`, str(fd, "id"), me.id, nowTs().slice(0, 10));
+  if (!res.meta.changes) return fail("You can only undo your own entries from today. Ask your manager.");
+  revalidatePath("/me/supplies");
+  revalidatePath("/supplies", "layout");
+  return { ok: true, at: Date.now() };
 }

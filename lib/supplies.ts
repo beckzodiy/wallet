@@ -11,6 +11,7 @@ export type Item = { id: string; kitchenId: string; kitchenName: string; name: s
 export type Move = {
   id: string; itemId: string; kind: "purchase" | "use" | "waste" | "count"; qty: number; costMinor: number; currency: string;
   date: string; reason: string; note: string; createdAt: string; transactionId: string | null;
+  staffName: string | null; // set when a staff member logged it from the staff portal
 };
 
 export type ItemStats = Item & {
@@ -44,8 +45,9 @@ export async function loadSupplies(companyId: string) {
     all<Kitchen>(`SELECT id, name FROM "SupplyKitchen" WHERE companyId = ? ORDER BY createdAt`, companyId),
     all<Item>(`SELECT i.id, i.kitchenId, k.name AS kitchenName, i.name, i.category, i.unit, i.minStock, i.archived
       FROM "SupplyItem" i JOIN "SupplyKitchen" k ON k.id = i.kitchenId WHERE i.companyId = ? ORDER BY i.name COLLATE NOCASE`, companyId),
-    all<Move>(`SELECT id, itemId, kind, qty, costMinor, currency, date, reason, note, createdAt, transactionId
-      FROM "SupplyMove" WHERE companyId = ? ORDER BY date ASC, createdAt ASC`, companyId),
+    all<Move>(`SELECT m.id, m.itemId, m.kind, m.qty, m.costMinor, m.currency, m.date, m.reason, m.note, m.createdAt, m.transactionId,
+      s.name AS staffName
+      FROM "SupplyMove" m LEFT JOIN "Staff" s ON s.id = m.staffId WHERE m.companyId = ? ORDER BY m.date ASC, m.createdAt ASC`, companyId),
   ]);
   return { kitchens, items, moves };
 }

@@ -114,7 +114,7 @@ export default async function SupplyItemPage({ params }: { params: Promise<{ id:
                       {m.kind === "count" && loss > 0 && <span className="text-neg"> · {fmtQty(loss)} missing</span>}
                       {m.kind === "count" && loss < 0 && <span className="text-warn"> · {fmtQty(-loss)} more than expected</span>}
                     </p>
-                    <p className="truncate text-xs text-muted">{dayLabel(m.date, true)}{m.note ? ` · ${m.note}` : ""}{m.transactionId ? " · in cash book" : ""}</p>
+                    <p className="truncate text-xs text-muted">{dayLabel(m.date, true)}{m.staffName ? <> · by <b className="text-ink">{m.staffName}</b></> : ""}{m.note ? ` · ${m.note}` : ""}{m.transactionId ? " · in cash book" : ""}</p>
                   </div>
                   <p className="num text-xs text-faint">stock {fmtQty(s.runStock.get(m.id) ?? 0)}</p>
                   <DeleteSupplyMove id={m.id} linked={!!m.transactionId} />
