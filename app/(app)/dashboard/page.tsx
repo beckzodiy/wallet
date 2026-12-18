@@ -68,7 +68,8 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       {/* KPIs */}
       <section className="grid grid-cols-2 gap-3 lg:grid-cols-4">
-        <Kpi label="Total balance" value={formatMoney(totalBalance, cur)} hint={`${accounts.filter((a) => a.currency === cur).length} accounts`} strong />
+        <Kpi label="Total balance" value={formatMoney(totalBalance - staffOwed, cur)}
+          hint={staffOwed > 0 ? `${formatMoney(totalBalance, cur)} in accounts − ${formatMoney(staffOwed, cur)} staff owe` : `${accounts.filter((a) => a.currency === cur).length} accounts`} strong />
         <Kpi label="Income this month" value={formatMoney(now.income, cur)} tone="pos" delta={delta(now.income, prev.income)} />
         <Kpi label="Expenses this month" value={formatMoney(now.expense, cur)} tone="neg" delta={delta(now.expense, prev.expense)} invert />
         <Kpi label="Net this month" value={formatMoney(now.income - now.expense, cur, { sign: true })}
