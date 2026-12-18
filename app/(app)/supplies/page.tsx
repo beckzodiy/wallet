@@ -1,3 +1,5 @@
+import { Suspense } from "react";
+import Loading from "./loading";
 import Link from "next/link";
 import { getWorkspace } from "@/lib/workspace";
 import { getAccounts } from "@/lib/finance";
@@ -16,9 +18,18 @@ const FLAG_STYLE: Record<Flag["kind"], string> = {
 const FAST_LABEL = "50%+";
 const FLAG_ICON: Record<Flag["kind"], string> = { out: "⛔", low: "📦", spike: "📈", price: "💸", loss: "🕳️", waste: "🗑️", nocount: "📋" };
 
+// A new key on every filter change, so tapping a chip shows the skeleton at once.
 export default async function SuppliesPage({ searchParams }: { searchParams: Promise<{ k?: string; archived?: string }> }) {
-  const ws = await getWorkspace();
   const sp = await searchParams;
+  return (
+    <Suspense key={`${sp.k ?? ""}|${sp.archived ?? ""}`} fallback={<Loading />}>
+      <Body sp={sp} />
+    </Suspense>
+  );
+}
+
+async function Body({ sp }: { sp: { k?: string; archived?: string } }) {
+  const ws = await getWorkspace();
   const [{ kitchens, items, moves }, accounts] = await Promise.all([loadSupplies(ws.company.id), getAccounts(ws.company.id, false)]);
   const cur = ws.company.defaultCurrency;
   const month = ws.today.slice(0, 7);
