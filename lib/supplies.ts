@@ -3,6 +3,12 @@ import { all } from "./db";
 import { addMonths } from "./dates";
 
 export const SUPPLY_CATEGORIES = ["Cleaning", "Disposables", "Paper & tissue", "Dishwashing", "Kitchen tools", "Gas & fuel", "Packaging", "Other"];
+/** Default categories first, then any custom ones already used by this company's items. */
+export function supplyCategories(items: { category: string }[]) {
+  const extra = [...new Set(items.map((i) => i.category).filter((c) => c && !SUPPLY_CATEGORIES.includes(c)))]
+    .sort((a, b) => a.localeCompare(b));
+  return [...SUPPLY_CATEGORIES.filter((c) => c !== "Other"), ...extra, "Other"];
+}
 export const SUPPLY_UNITS = ["pcs", "pack", "box", "roll", "bottle", "kg", "g", "L", "ml", "bag", "can"];
 export const WASTE_REASONS = ["Expired", "Spoiled", "Damaged / broken", "Spilled", "Over-used", "Wrong order", "Other"];
 

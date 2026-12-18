@@ -2,7 +2,7 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { getWorkspace } from "@/lib/workspace";
 import { getAccounts } from "@/lib/finance";
-import { computeItem, fmtQty, loadSupplies, qtyUnit, weeklySeries } from "@/lib/supplies";
+import { computeItem, fmtQty, loadSupplies, supplyCategories, qtyUnit, weeklySeries } from "@/lib/supplies";
 import { formatMoney } from "@/lib/money";
 import { dayLabel } from "@/lib/dates";
 import { DeleteSupplyMove, SupplyItemDialog, SupplyMoveDialog } from "@/components/supply-forms";
@@ -40,7 +40,7 @@ export default async function SupplyItemPage({ params }: { params: Promise<{ id:
           <SupplyMoveDialog kind="waste" item={s} accounts={accOpts} today={ws.today} />
           <SupplyMoveDialog kind="purchase" item={s} accounts={accOpts} today={ws.today} />
           <SupplyMoveDialog kind="count" item={s} accounts={accOpts} today={ws.today} />
-          <SupplyItemDialog kitchens={kitchens} init={{ id: item.id, name: item.name, kitchenId: item.kitchenId, category: item.category, unit: item.unit, minStock: item.minStock, archived: !!item.archived }} />
+          <SupplyItemDialog kitchens={kitchens} categories={supplyCategories(items)} init={{ id: item.id, name: item.name, kitchenId: item.kitchenId, category: item.category, unit: item.unit, minStock: item.minStock, archived: !!item.archived }} />
         </div>
       </div>
 

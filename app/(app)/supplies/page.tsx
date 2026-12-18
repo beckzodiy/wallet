@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { getWorkspace } from "@/lib/workspace";
 import { getAccounts } from "@/lib/finance";
-import { computeItem, fmtQty, loadSupplies, type Flag, type ItemStats } from "@/lib/supplies";
+import { computeItem, fmtQty, loadSupplies, supplyCategories, type Flag, type ItemStats } from "@/lib/supplies";
 import { formatMoney } from "@/lib/money";
 import { monthLabel } from "@/lib/dates";
 import { PageHeader, Empty } from "@/components/page-header";
@@ -40,12 +40,14 @@ export default async function SuppliesPage({ searchParams }: { searchParams: Pro
   const cats = [...byCat].sort((a, b) => b[1] - a[1]);
   const accOpts = accounts.map((a) => ({ id: a.id, name: a.name, currency: a.currency }));
   const qs = (k?: string) => (k ? `?k=${k}` : "");
+  const usageAlerts = stats.filter((s) => s.flags.some((f) => f.kind === "spike")).length;
 
   return (
     <>
       <PageHeader title="Kitchen supplies" subtitle="Track what you buy, use and waste. Catch leaks early.">
+        <Link href={`/supplies/usage${qs(kitchenId)}`} className="btn-ghost">📊 Usage{usageAlerts > 0 && <span className="chip bg-neg text-white px-1.5 py-0">{usageAlerts}</span>}</Link>
         <KitchenDialog />
-        <SupplyItemDialog kitchens={kitchens} defaultKitchen={kitchenId} />
+        <SupplyItemDialog kitchens={kitchens} defaultKitchen={kitchenId} categories={supplyCategories(items)} />
       </PageHeader>
 
       {kitchens.length === 0 ? (

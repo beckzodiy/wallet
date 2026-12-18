@@ -12,6 +12,22 @@ const CATEGORIES = ["Cleaning", "Disposables", "Paper & tissue", "Dishwashing", 
 const UNITS = ["pcs", "pack", "box", "roll", "bottle", "kg", "g", "L", "ml", "bag", "can"];
 const REASONS = ["Expired", "Spoiled", "Damaged / broken", "Spilled", "Over-used", "Wrong order", "Other"];
 
+// Pick a category, or choose "+ New category…" and type your own.
+function CategoryField({ options, initial }: { options: string[]; initial: string }) {
+  const [value, setValue] = useState(initial);
+  return (
+    <Field label="Category">
+      <select name="category" className="input" value={value} onChange={(e) => setValue(e.target.value)}>
+        {options.map((c) => <option key={c}>{c}</option>)}
+        <option value="__new">+ New category…</option>
+      </select>
+      {value === "__new" && (
+        <input name="newCategory" className="input mt-2" placeholder="e.g. Napkins, Coffee" maxLength={40} autoFocus required />
+      )}
+    </Field>
+  );
+}
+
 const Plus = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5"><path d="M12 5v14M5 12h14" /></svg>;
 
 export function KitchenDialog({ init }: { init?: { id: string; name: string } }) {
@@ -26,8 +42,9 @@ export function KitchenDialog({ init }: { init?: { id: string; name: string } })
 
 export type ItemInit = { id: string; name: string; kitchenId: string; category: string; unit: string; minStock: number; archived: boolean };
 
-export function SupplyItemDialog({ kitchens, init, defaultKitchen }: { kitchens: { id: string; name: string }[]; init?: ItemInit; defaultKitchen?: string }) {
+export function SupplyItemDialog({ kitchens, init, defaultKitchen, categories = CATEGORIES }: { kitchens: { id: string; name: string }[]; init?: ItemInit; defaultKitchen?: string; categories?: string[] }) {
   if (!init && kitchens.length === 0) return null;
+  const opts = init?.category && !categories.includes(init.category) ? [...categories, init.category] : categories;
   return (
     <FormDialog title={init ? "Edit item" : "New supply item"} action={saveSupplyItemAction} submitLabel={init ? "Save" : "Add item"}
       trigger={init ? "Edit" : <><Plus />Add item</>} triggerClassName={init ? "btn-ghost" : "btn-primary"}
@@ -43,11 +60,7 @@ export function SupplyItemDialog({ kitchens, init, defaultKitchen }: { kitchens:
             {kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
           </select>
         </Field>
-        <Field label="Category">
-          <select name="category" className="input" defaultValue={init?.category ?? "Cleaning"}>
-            {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
-          </select>
-        </Field>
+        <CategoryField options={opts} initial={init?.category ?? "Cleaning"} />
         <Field label="Unit">
           <select name="unit" className="input" defaultValue={init?.unit ?? "pcs"}>
             {UNITS.map((u) => <option key={u}>{u}</option>)}
