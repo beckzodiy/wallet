@@ -1,0 +1,18 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "wallet-v2",
+  "main": "worker-inline.js",
+  "compatibility_date": "2026-09-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "routes": [{ "pattern": "wallet-v1.beckzodiy.com", "custom_domain": true }],
+  "workers_dev": true,
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "wallet-db-test",
+      "database_id": "d13d430d-55e0-42ba-8abb-e916ed070b4e"
+    }
+  ],
+  "vars": { "VAPID_PUBLIC_KEY": "BDrDYUdijl4mCaBQQ2oPlv2gAN5osvcBlf9jlygl-mMR0yHnbljKIRXsLsHTbCupB5qM6aeYEL5b2SHNN4A3HuU", "VAPID_SUBJECT": "mailto:admin@beckzodiy.com" },
+  "observability": { "enabled": true }
+}
