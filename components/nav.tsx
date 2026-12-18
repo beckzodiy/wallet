@@ -2,7 +2,8 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useRef } from "react";
+import { Suspense, useRef } from "react";
+import { NavProgress, usePendingHref } from "./nav-progress";
 import { switchCompanyAction } from "@/app/actions";
 import { Logo } from "./auth-form";
 
@@ -36,8 +37,46 @@ export function Icon({ d, size = 18 }: { d: string; size?: number }) {
 
 const active = (path: string, href: string) => path === href || path.startsWith(href + "/");
 
-export function Sidebar({ user, company, companies }: { user: { name: string; email: string }; company: { id: string; name: string }; companies: { id: string; name: string; defaultCurrency: string }[] }) {
+// The tapped item lights up at once, before the next page has loaded.
+function useCurrentPath() {
   const path = usePathname();
+  const pending = usePendingHref();
+  return pending ?? path;
+}
+
+function NavLinks({ variant }: { variant: "side" | "bottom" }) {
+  const path = useCurrentPath();
+  if (variant === "side") {
+    return (
+      <>
+        {NAV.map((n) => (
+          <Link
+            key={n.href} href={n.href}
+            className={`press flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${
+              active(path, n.href) ? "bg-brand/12 text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
+          >
+            <span className={active(path, n.href) ? "text-brand" : ""}><Icon d={n.icon} /></span>
+            {n.label}
+          </Link>
+        ))}
+      </>
+    );
+  }
+  const items = ["/dashboard", "/transactions", "/supplies", "/staff", "/settings"].map((h) => NAV.find((n) => n.href === h)!);
+  return (
+    <>
+      {items.map((n) => (
+        <Link key={n.href} href={n.href} className={`press flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${active(path, n.href) ? "text-brand" : "text-muted"}`}>
+          <Icon d={n.icon} size={20} />
+          {n.label}
+        </Link>
+      ))}
+    </>
+  );
+}
+
+
+export function Sidebar({ user, company, companies }: { user: { name: string; email: string }; company: { id: string; name: string }; companies: { id: string; name: string; defaultCurrency: string }[] }) {
   const formRef = useRef<HTMLFormElement>(null);
   return (
     <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-surface px-3 py-5 md:flex">
@@ -62,16 +101,7 @@ export function Sidebar({ user, company, companies }: { user: { name: string; em
       </form>
 
       <nav className="mt-6 flex flex-1 flex-col gap-0.5">
-        {NAV.map((n) => (
-          <Link
-            key={n.href} href={n.href}
-            className={`flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition ${
-              active(path, n.href) ? "bg-brand/12 text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
-          >
-            <span className={active(path, n.href) ? "text-brand" : ""}><Icon d={n.icon} /></span>
-            {n.label}
-          </Link>
-        ))}
+        <Suspense fallback={null}><NavLinks variant="side" /></Suspense>
       </nav>
 
       <div className="mt-4 flex items-center gap-3 rounded-xl border border-line p-3">
@@ -91,21 +121,15 @@ export function Sidebar({ user, company, companies }: { user: { name: string; em
 }
 
 export function MobileNav({ companyName }: { companyName: string }) {
-  const path = usePathname();
-  const items = ["/dashboard", "/transactions", "/supplies", "/staff", "/settings"].map((h) => NAV.find((n) => n.href === h)!);
   return (
     <>
+      <Suspense fallback={null}><NavProgress /></Suspense>
       <header className="sticky top-0 z-20 flex items-center gap-2.5 border-b border-line bg-bg/85 px-4 py-3 backdrop-blur md:hidden">
         <Logo size={28} />
         <Link href="/settings" className="min-w-0 truncate text-sm font-semibold">{companyName}</Link>
       </header>
       <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
-        {items.map((n) => (
-          <Link key={n.href} href={n.href} className={`flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${active(path, n.href) ? "text-brand" : "text-muted"}`}>
-            <Icon d={n.icon} size={20} />
-            {n.label}
-          </Link>
-        ))}
+        <Suspense fallback={null}><NavLinks variant="bottom" /></Suspense>
       </nav>
     </>
   );

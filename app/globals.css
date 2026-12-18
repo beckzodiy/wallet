@@ -75,3 +75,25 @@ select.input { @apply pr-8; }
 dialog::backdrop { background: rgb(0 0 0 / .5); backdrop-filter: blur(2px); }
 dialog[open] { animation: pop .16s ease-out; }
 @keyframes pop { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }
+
+/* Instant feedback on tap */
+a, button, summary, select { -webkit-tap-highlight-color: transparent; touch-action: manipulation; }
+.press { transition: transform .12s ease, background-color .15s ease, color .15s ease; }
+.press:active { transform: scale(.96); }
+a.card { transition: transform .12s ease, border-color .15s ease; }
+a.card:active { transform: scale(.99); }
+
+/* Page fade-in and loading skeletons */
+.fade-in { animation: fadein .18s ease-out both; }
+@keyframes fadein { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
+.skeleton { border-radius: .5rem; background: linear-gradient(90deg, var(--surface-2) 25%, var(--line) 37%, var(--surface-2) 63%); background-size: 400% 100%; animation: shimmer 1.2s ease-in-out infinite; }
+@keyframes shimmer { from { background-position: 100% 0; } to { background-position: 0 0; } }
+
+/* Top progress bar while a page loads */
+.nav-progress { width: 40%; animation: navbar 1s ease-in-out infinite; box-shadow: 0 0 8px var(--brand); }
+@keyframes navbar { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .fade-in, .skeleton, .nav-progress, dialog[open] { animation: none; }
+  .press:active, a.card:active { transform: none; }
+}
