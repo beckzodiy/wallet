@@ -56,10 +56,10 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
     <>
       <PageHeader title="Dashboard" subtitle={`${ws.company.name} · ${monthLabel(month, "long")}`}>
         {currencies.length > 1 && (
-          <div className="flex rounded-xl border border-line bg-surface p-1">
+          <div className="flex rounded-full bg-surface-2 p-0.5">
             {currencies.map((c) => (
               <Link key={c} href={`/dashboard?cur=${c}`}
-                className={`rounded-lg px-3 py-1.5 text-xs font-semibold ${c === cur ? "bg-brand text-brand-ink" : "text-muted hover:text-ink"}`}>{c}</Link>
+                className={`rounded-full px-3 py-1.5 text-xs font-semibold transition ${c === cur ? "bg-surface text-ink shadow-sm" : "text-muted hover:text-ink"}`}>{c}</Link>
             ))}
           </div>
         )}

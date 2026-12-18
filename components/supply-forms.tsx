@@ -135,24 +135,33 @@ export function GiveDialog({ item, kitchens, today, compact }: {
   item: { id: string; name: string; unit: string; stock: number }; kitchens: { id: string; name: string }[]; today: string; compact?: boolean;
 }) {
   if (kitchens.length === 0) return null;
+  const empty = item.stock <= 0;
   return (
-    <FormDialog title={`Give to kitchen: ${item.name}`} action={giveFromStorageAction} submitLabel="Give"
+    <FormDialog title={`Give to kitchen: ${item.name}`} action={giveFromStorageAction} submitLabel="Give" submitDisabled={empty}
       trigger={compact ? "Give →" : "Give to kitchen →"} triggerClassName={compact ? "rounded-lg border border-brand/40 bg-brand/10 px-2.5 py-1 text-xs font-medium text-brand hover:bg-brand/20" : "btn-primary"}>
       <input type="hidden" name="itemId" value={item.id} />
-      <p className="-mt-2 text-sm text-muted">Storage has <b className="text-ink">{item.stock} {item.unit}</b>. What you give counts as the kitchen&apos;s usage. The time until its next give of this item shows how fast it was used.</p>
-      <Field label="Kitchen">
-        <select name="kitchenId" className="input" required defaultValue="">
-          <option value="" disabled>Choose a kitchen</option>
-          {kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
-        </select>
-      </Field>
-      <div className="grid grid-cols-2 gap-3">
-        <Field label={`Quantity (${item.unit})`}>
-          <input name="qty" inputMode="decimal" className="input num text-lg font-semibold" required autoFocus placeholder="0" />
+      {empty ? (
+        <p role="alert" className="-mt-2 rounded-xl bg-warn/10 px-3 py-2.5 text-sm text-ink">
+          <b>Storage has no {item.name} yet.</b> Record what you bought with <b>+ Buy</b> first, then give it to a kitchen.
+        </p>
+      ) : (
+        <p className="-mt-2 text-sm text-muted">Storage has <b className="text-ink">{item.stock} {item.unit}</b>. What you give counts as the kitchen&apos;s usage. The time until its next give of this item shows how fast it was used.</p>
+      )}
+      <fieldset disabled={empty} className="flex flex-col gap-4 disabled:opacity-50">
+        <Field label="Kitchen">
+          <select name="kitchenId" className="input" required defaultValue="">
+            <option value="" disabled>Choose a kitchen</option>
+            {kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
+          </select>
         </Field>
-        <Field label="Date"><input type="date" name="date" className="input" defaultValue={today} required /></Field>
-      </div>
-      <Field label="Note"><input name="note" className="input" placeholder="Optional, e.g. who took it" /></Field>
+        <div className="grid grid-cols-2 gap-3">
+          <Field label={`Quantity (${item.unit})`}>
+            <input name="qty" inputMode="decimal" className="input num text-lg font-semibold" required autoFocus={!empty} placeholder={`max ${item.stock}`} />
+          </Field>
+          <Field label="Date"><input type="date" name="date" className="input" defaultValue={today} required /></Field>
+        </div>
+        <Field label="Note"><input name="note" className="input" placeholder="Optional, e.g. who took it" /></Field>
+      </fieldset>
     </FormDialog>
   );
 }

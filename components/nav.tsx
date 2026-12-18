@@ -52,10 +52,10 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
         {NAV.map((n) => (
           <Link
             key={n.href} href={n.href}
-            className={`press flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium ${
-              active(path, n.href) ? "bg-brand/12 text-ink" : "text-muted hover:bg-surface-2 hover:text-ink"}`}
+            className={`press flex items-center gap-3 rounded-[10px] px-3 py-2 text-[15px] font-medium ${
+              active(path, n.href) ? "bg-brand text-brand-ink" : "text-ink hover:bg-surface-2"}`}
           >
-            <span className={active(path, n.href) ? "text-brand" : ""}><Icon d={n.icon} /></span>
+            <span className={active(path, n.href) ? "" : "text-brand"}><Icon d={n.icon} /></span>
             {n.label}
           </Link>
         ))}
@@ -66,7 +66,7 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
   return (
     <>
       {items.map((n) => (
-        <Link key={n.href} href={n.href} className={`press flex flex-col items-center gap-1 py-2.5 text-[11px] font-medium ${active(path, n.href) ? "text-brand" : "text-muted"}`}>
+        <Link key={n.href} href={n.href} className={`press flex flex-col items-center gap-1 py-2.5 text-[10px] font-medium ${active(path, n.href) ? "text-brand" : "text-faint"}`}>
           <Icon d={n.icon} size={20} />
           {n.label}
         </Link>
@@ -79,10 +79,10 @@ function NavLinks({ variant }: { variant: "side" | "bottom" }) {
 export function Sidebar({ user, company, companies }: { user: { name: string; email: string }; company: { id: string; name: string }; companies: { id: string; name: string; defaultCurrency: string }[] }) {
   const formRef = useRef<HTMLFormElement>(null);
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line bg-surface px-3 py-5 md:flex">
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col border-r border-line glass px-3 py-5 md:flex">
       <div className="flex items-center gap-2.5 px-2">
         <Logo size={34} />
-        <span className="text-lg font-bold tracking-tight">Wallet</span>
+        <span className="text-[19px] font-semibold tracking-tight">Wallet</span>
       </div>
 
       <form ref={formRef} action={switchCompanyAction} className="mt-6 px-1">
@@ -104,8 +104,8 @@ export function Sidebar({ user, company, companies }: { user: { name: string; em
         <Suspense fallback={null}><NavLinks variant="side" /></Suspense>
       </nav>
 
-      <div className="mt-4 flex items-center gap-3 rounded-xl border border-line p-3">
-        <div className="grid h-9 w-9 place-items-center rounded-full bg-surface-2 text-sm font-semibold">{user.name.charAt(0).toUpperCase()}</div>
+      <div className="mt-4 flex items-center gap-3 rounded-2xl bg-surface-2/70 p-3">
+        <div className="grid h-9 w-9 place-items-center rounded-full bg-gradient-to-b from-[#a1a1a6] to-[#6e6e73] text-sm font-semibold text-white">{user.name.charAt(0).toUpperCase()}</div>
         <div className="min-w-0 flex-1">
           <p className="truncate text-sm font-medium">{user.name}</p>
           <p className="truncate text-xs text-faint">{user.email}</p>
@@ -124,11 +124,11 @@ export function MobileNav({ companyName }: { companyName: string }) {
   return (
     <>
       <Suspense fallback={null}><NavProgress /></Suspense>
-      <header className="sticky top-0 z-20 flex items-center gap-2.5 border-b border-line bg-bg/85 px-4 py-3 backdrop-blur md:hidden">
+      <header className="sticky top-0 z-20 flex items-center gap-2.5 border-b border-line glass px-4 py-3 md:hidden">
         <Logo size={28} />
         <Link href="/settings" className="min-w-0 truncate text-sm font-semibold">{companyName}</Link>
       </header>
-      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line bg-surface/95 pb-[env(safe-area-inset-bottom)] backdrop-blur md:hidden">
+      <nav className="fixed inset-x-0 bottom-0 z-20 grid grid-cols-5 border-t border-line glass pb-[env(safe-area-inset-bottom)] md:hidden">
         <Suspense fallback={null}><NavLinks variant="bottom" /></Suspense>
       </nav>
     </>

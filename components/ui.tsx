@@ -42,10 +42,10 @@ export function ErrorText({ state }: { state: ActionState }) {
 
 /** A button that opens a modal with a form posting to a server action. Closes on success. */
 export function FormDialog({
-  trigger, triggerClassName = "btn-primary", title, action, children, submitLabel = "Save", footer, ariaLabel,
+  trigger, triggerClassName = "btn-primary", title, action, children, submitLabel = "Save", footer, ariaLabel, submitDisabled,
 }: {
   trigger: ReactNode; triggerClassName?: string; title: string; action: Action;
-  children: ReactNode | ((close: () => void) => ReactNode); submitLabel?: string; footer?: ReactNode; ariaLabel?: string;
+  children: ReactNode | ((close: () => void) => ReactNode); submitLabel?: string; footer?: ReactNode; ariaLabel?: string; submitDisabled?: boolean;
 }) {
   const ref = useRef<HTMLDialogElement>(null);
   const formRef = useRef<HTMLFormElement>(null);
@@ -71,7 +71,7 @@ export function FormDialog({
       </button>
       <dialog
         ref={ref}
-        className="m-auto w-[min(32rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] rounded-2xl border border-line bg-surface p-0 text-ink shadow-2xl"
+        className="m-auto w-[min(32rem,calc(100vw-2rem))] max-h-[calc(100dvh-2rem)] rounded-[22px] border-0 bg-surface p-0 text-ink"
         onClick={(e) => { if (e.target === ref.current) close(); }}
       >
         <div className="flex flex-col gap-4 p-5 sm:p-6">
@@ -90,7 +90,7 @@ export function FormDialog({
             <div>{footer}</div>
             <div className="flex gap-2">
               <button type="button" className="btn-ghost" onClick={close}>Cancel</button>
-              <button type="submit" form={formId} className="btn-primary" disabled={pending}>
+              <button type="submit" form={formId} className="btn-primary" disabled={pending || submitDisabled}>
                 {pending && <Spinner />}{submitLabel}
               </button>
             </div>
