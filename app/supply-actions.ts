@@ -62,10 +62,13 @@ export async function recordSupplyMoveAction(_: ActionState, fd: FormData): Prom
   const note = str(fd, "note");
   let ts: string;
   try { ts = dayTs(str(fd, "date")); } catch { return fail("Invalid date."); }
-  if (!["purchase", "use", "waste", "count"].includes(kind)) return fail("Invalid entry.");
+  // No "use": a kitchen's usage is what storage gives it, worked out automatically.
+  if (!["purchase", "waste", "count"].includes(kind)) return fail("Invalid entry.");
   if (Number.isNaN(qty) || (kind !== "count" && qty <= 0)) return fail(kind === "count" ? "Enter how many you counted." : "Quantity must be greater than 0.");
-  const item = await first<{ name: string }>(`SELECT name FROM "SupplyItem" WHERE id = ? AND companyId = ?`, itemId, ws.company.id);
+  const item = await first<{ name: string; kitchenName: string }>(
+    `SELECT i.name, k.name AS kitchenName FROM "SupplyItem" i JOIN "SupplyKitchen" k ON k.id = i.kitchenId WHERE i.id = ? AND i.companyId = ?`, itemId, ws.company.id);
   if (!item) return fail("Item not found.");
+  if (kind === "count" && !isStorage(item.kitchenName)) return fail("Only the storage room keeps stock to count.");
 
   let reason = "";
   if (kind === "waste") {

@@ -32,10 +32,10 @@ const Plus = () => <svg width="16" height="16" viewBox="0 0 24 24" fill="none" s
 
 export function KitchenDialog({ init }: { init?: { id: string; name: string } }) {
   return (
-    <FormDialog title={init ? "Rename kitchen" : "New kitchen"} action={saveKitchenAction} submitLabel={init ? "Save" : "Add"}
-      trigger={init ? "Rename" : <><Plus />Kitchen</>} triggerClassName={init ? "text-xs font-medium text-muted hover:text-ink" : "btn-ghost"}>
+    <FormDialog title={init ? "Rename" : "New kitchen or storage room"} action={saveKitchenAction} submitLabel={init ? "Save" : "Add"}
+      trigger={init ? "Rename" : <><Plus />Location</>} triggerClassName={init ? "text-xs font-medium text-muted hover:text-ink" : "btn-ghost"}>
       {init && <input type="hidden" name="id" value={init.id} />}
-      <Field label="Name" hint={init ? undefined : "Name it Storage to make it your storage room: buy into it, then give items to kitchens."}>
+      <Field label="Name" hint={init ? undefined : "Name it Storage to make it your storage room: you buy into it, keep its stock, and give items to kitchens."}>
         <input name="name" className="input" defaultValue={init?.name} placeholder="e.g. Main kitchen, Bar, Storage" required />
       </Field>
     </FormDialog>
@@ -57,7 +57,7 @@ export function SupplyItemDialog({ kitchens, init, defaultKitchen, categories = 
       {init && <input type="hidden" name="id" value={init.id} />}
       <Field label="Item"><input name="name" className="input" defaultValue={init?.name} placeholder="e.g. Dish soap 5L, Gloves, Foil roll" required /></Field>
       <div className="grid grid-cols-2 gap-3">
-        <Field label="Kitchen">
+        <Field label="Where">
           <select name="kitchenId" className="input" defaultValue={init?.kitchenId ?? defaultKitchen ?? kitchens[0]?.id}>
             {kitchens.map((k) => <option key={k.id} value={k.id}>{k.name}</option>)}
           </select>
@@ -68,7 +68,7 @@ export function SupplyItemDialog({ kitchens, init, defaultKitchen, categories = 
             {UNITS.map((u) => <option key={u}>{u}</option>)}
           </select>
         </Field>
-        <Field label="Reorder when below" hint="Shows a low-stock alert.">
+        <Field label="Reorder when below" hint="Storage only: shows a low-stock alert.">
           <input name="minStock" className="input num" inputMode="decimal" defaultValue={init?.minStock ?? ""} placeholder="0" />
         </Field>
       </div>
@@ -78,7 +78,6 @@ export function SupplyItemDialog({ kitchens, init, defaultKitchen, categories = 
 
 const META = {
   purchase: { title: "Bought", btn: "+ Buy", cls: "btn-ghost", submit: "Save purchase", qty: "Quantity bought" },
-  use: { title: "Used", btn: "Use", cls: "btn-ghost", submit: "Save usage", qty: "Quantity used" },
   waste: { title: "Wasted", btn: "Waste", cls: "btn-ghost", submit: "Save waste", qty: "Quantity wasted" },
   count: { title: "Stock count", btn: "Count", cls: "btn-ghost", submit: "Save count", qty: "Counted on the shelf" },
 } as const;
@@ -126,7 +125,7 @@ export function SupplyMoveDialog({ kind, item, accounts, today, compact, staff }
           </select>
         </Field>
       )}
-      <Field label="Note"><input name="note" className="input" placeholder={kind === "use" ? "e.g. deep clean, event" : "Optional"} /></Field>
+      <Field label="Note"><input name="note" className="input" placeholder="Optional" /></Field>
     </FormDialog>
   );
 }
@@ -140,7 +139,7 @@ export function GiveDialog({ item, kitchens, today, compact }: {
     <FormDialog title={`Give to kitchen: ${item.name}`} action={giveFromStorageAction} submitLabel="Give"
       trigger={compact ? "Give →" : "Give to kitchen →"} triggerClassName={compact ? "rounded-lg border border-brand/40 bg-brand/10 px-2.5 py-1 text-xs font-medium text-brand hover:bg-brand/20" : "btn-primary"}>
       <input type="hidden" name="itemId" value={item.id} />
-      <p className="-mt-2 text-sm text-muted">Storage has <b className="text-ink">{item.stock} {item.unit}</b>. It moves to the kitchen&apos;s own stock, so their use and waste show there.</p>
+      <p className="-mt-2 text-sm text-muted">Storage has <b className="text-ink">{item.stock} {item.unit}</b>. What you give counts as the kitchen&apos;s usage. The time until its next give of this item shows how fast it was used.</p>
       <Field label="Kitchen">
         <select name="kitchenId" className="input" required defaultValue="">
           <option value="" disabled>Choose a kitchen</option>
